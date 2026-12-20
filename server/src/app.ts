@@ -1,11 +1,13 @@
 import cors from 'cors';
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import {
   REPORT_STATUSES,
   REPORT_TYPES,
   type ReportStatus,
   type ReportType,
 } from '../../shared/types';
+import { itemsRouter } from './routes/items';
+import { reportsRouter } from './routes/reports';
 
 export const SHARED_REPORT_SCHEMA_META: {
   reportTypes: readonly ReportType[];
@@ -25,6 +27,23 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     service: 'bunrion-server',
   });
+});
+
+app.use('/api/items', itemsRouter);
+app.use('/api/reports', reportsRouter);
+
+// 에러 처리 미들웨어 (반드시 모든 라우터 뒤, 인자 4개)
+// 깨진 JSON 요청은 express.json()이 에러를 내는데, 그대로 두면 HTML 에러 페이지가 나간다
+// → 약속대로 { error } JSON으로 바꿔서 응답한다
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  const isJsonError =
+    typeof err === 'object' && err !== null && 'type' in err && err.type === 'entity.parse.failed';
+  if (isJsonError) {
+    res.status(400).json({ error: '요청 JSON 형식이 올바르지 않습니다.' });
+    return;
+  }
+  console.error(err);
+  res.status(500).json({ error: '서버 오류가 발생했습니다.' });
 });
 
 export default app;
