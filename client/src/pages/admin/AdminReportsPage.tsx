@@ -30,13 +30,13 @@ import {
   Typography,
 } from '@mui/material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { getReports } from '../../api/reports';
 import {
   DAEJEON_DISTRICTS,
   REPORT_STATUS_STYLE,
   REPORT_TYPES,
   REPORT_TYPE_STYLE,
   extractReportDistrict,
-  fetchAdminReports,
   formatReportDateKst,
   getAdminDemoSession,
   setAdminDemoSession,
@@ -111,7 +111,7 @@ export function AdminReportsPage() {
     setLoading(true);
     setErrorMessage('');
     try {
-      const data = await fetchAdminReports();
+      const data = await getReports();
       if (!mountedRef.current) return;
       setReports(data);
     } catch (error) {
