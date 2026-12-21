@@ -1,0 +1,936 @@
+{
+  "_meta": {
+    "title": "분리온 품목 데이터 — 정부 공식 기준 정리본",
+    "collectedOn": "2026-12-21",
+    "shape": "shared/types.ts 의 Item 필드(id, name, category, howTo, caution, isCommonMistake) + 근거 필드(basis, sources)",
+    "categoryRule": "category 는 「재활용가능자원의 분리수거 등에 관한 지침」 별표 1의 품목 이름을 그대로 쓰고, 재활용 대상이 아닌 품목은 실제 배출 수단(종량제봉투 / 특수규격마대 / 대형폐기물)으로 적었다.",
+    "isCommonMistakeRule": "서울시가 2025-06-17 발표한 '재활용이 어려운 품목(혼란 품목)' 표에 실린 품목만 true. 그 밖의 품목은 근거 자료가 없으므로 false.",
+    "basisValues": {
+      "국가지침": "기후에너지환경부(구 환경부) 지침 별표 1 — 전국 공통",
+      "서울시 표준안": "서울시 2025 비해당 품목 표준안 — 지침에 처리방법이 명확하지 않은 품목을 서울시가 정리한 것. 다른 지자체는 조례에 따라 다를 수 있음",
+      "누리집": "생활폐기물 분리배출 누리집(wasteguide.or.kr) 품목사전"
+    },
+    "sources": {
+      "S1": {
+        "name": "찾기쉬운 생활법령정보 — 분리배출 요령 (「재활용가능자원의 분리수거 등에 관한 지침」 제3조제1항·별표 1 해설)",
+        "publisher": "법제처 찾기쉬운 생활법령정보",
+        "url": "https://www.easylaw.go.kr/CSA/template/hwp/csm/1452/2-1-2-9/parsed/content.view.html"
+      },
+      "S2": {
+        "name": "고무장갑은 재활용? 종량제봉투? 서울시 배출기준 마련 (재활용이 어려운 품목 표)",
+        "publisher": "서울특별시 내 손안에 서울",
+        "date": "2025-06-17",
+        "url": "https://mediahub.seoul.go.kr/archives/2014828"
+      },
+      "S3": {
+        "name": "재활용품 비해당 품목 배출요령 (지침 근거: 기후에너지환경부훈령 제18호, 2026. 1. 1. [별표 1])",
+        "publisher": "서울특별시 환경분야 누리집",
+        "date": "수정일 2026-03-12",
+        "url": "https://news.seoul.go.kr/env/?p=558699"
+      },
+      "S4": {
+        "name": "'생활폐기물 분리배출 누리집' 개설 (730개 품목 배출방법 안내)",
+        "publisher": "정책브리핑(환경부 생활폐기물과)",
+        "date": "2025-09-05",
+        "url": "https://m.korea.kr/news/policyNewsView.do?newsId=148948744"
+      },
+      "S5": {
+        "name": "생활폐기물 분리배출 누리집 품목사전 — 유색 스티로폼 용기",
+        "publisher": "환경부(현 기후에너지환경부)",
+        "url": "https://www.wasteguide.or.kr/front/dischargeMethod/dictionaryView.do?niIdx=638"
+      }
+    }
+  },
+  "items": [
+    {
+      "id": 1,
+      "name": "투명 페트병",
+      "category": "무색 PET병",
+      "howTo": "내용물을 비우고 라벨을 떼어 낸 뒤, 가능한 한 압착해 뚜껑을 닫아 투명 페트병으로 따로 배출해요. 설탕 등이 든 음료병은 물로 헹궈요.",
+      "caution": "무색 투명한 먹는샘물·음료 페트병만 해당해요. 색이 있는 페트병이나 페트 재질 식품용기는 합성수지 용기류로 배출해요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "유색 페트병·페트 용기",
+      "category": "합성수지 용기·트레이류",
+      "howTo": "내용물을 비우고 헹군 뒤, 붙어 있는 상표와 부속품을 떼어 플라스틱(합성수지 용기류)으로 배출해요.",
+      "caution": "무색 투명 생수·음료 페트병이 아니면 투명 페트병 전용 수거함에 넣지 않아요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "플라스틱 용기(음료·식품·세정제 용기)",
+      "category": "합성수지 용기·트레이류",
+      "howTo": "내용물을 비우고 물로 헹군 뒤, 붙어 있는 상표와 다른 재질의 뚜껑·부속품을 떼어 배출해요.",
+      "caution": "PVC, PE, PP, PS, PSP 재질 용기·트레이가 해당돼요. 음식물이 묻은 채로 배출하지 않아요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "치약 튜브",
+      "category": "합성수지 용기·트레이류",
+      "howTo": "헹굴 수 없는 구조이므로 내용물을 최대한 비운 뒤 플라스틱(합성수지 용기류)으로 배출해요.",
+      "caution": "",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "펌프형 용기",
+      "category": "합성수지 용기·트레이류",
+      "howTo": "내용물을 비우고 헹군 뒤, 안에 철제 스프링이 든 펌프를 분리하고 용기만 플라스틱으로 배출해요.",
+      "caution": "",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "플라스틱 장난감",
+      "category": "합성수지 용기·트레이류(완구류)",
+      "howTo": "플라스틱으로만 된 완구는 합성수지 용기·트레이류와 함께 배출해요. 큰 완구는 지자체 조례에 따라 대형폐기물로 배출해요.",
+      "caution": "전지·전기로 움직이는 장난감은 소형 전기·전자제품으로 배출해요. 플라스틱이 아닌 재질이 붙어 분리할 수 없는 완구는 종량제봉투로 배출해요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "봉제인형",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투(또는 지자체가 정한 특수규격마대 등)에 넣어 배출해요.",
+      "caution": "완구류지만 재활용 대상이 아니에요. 파티용 가장복·가발도 같아요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "비닐봉투·비닐 포장재",
+      "category": "합성수지 비닐류",
+      "howTo": "내용물을 비우고 이물질을 헹군 뒤, 흩날리지 않게 투명하거나 반투명한 봉투에 모아 배출해요.",
+      "caution": "필름·시트형 포장재, 랩필름, 표면적 50㎠ 미만 또는 내용물 30㎖·30g 이하 포장재처럼 분리배출 표시를 할 수 없는 포장재도 비닐류에 포함돼요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "랩(이물질이 묻은 것)",
+      "category": "종량제봉투",
+      "howTo": "음식물 등 이물질이 제거되지 않은 랩필름은 종량제봉투에 넣어 배출해요.",
+      "caution": "깨끗한 랩은 비닐류로 배출할 수 있어요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "고무장갑",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "비닐류가 아니에요. 고무호스도 같은 방법으로 배출해요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "고무호스",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "비닐 식탁보",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "현수막",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "노끈",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "id": 15,
+      "name": "장판",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 16,
+      "name": "돗자리",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 17,
+      "name": "천막",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 18,
+      "name": "칫솔",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "플라스틱 외 재질(솔)이 붙어 있어 재활용 대상이 아니에요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 19,
+      "name": "옷걸이(혼합재질)",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "파일철",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 21,
+      "name": "CD·DVD",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 22,
+      "name": "알약 포장재",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "id": 23,
+      "name": "우산",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "서울시 표준안 기준이에요. 다른 지자체는 조례를 확인해요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "id": 24,
+      "name": "여행용 캐리어",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "바퀴 달린 가방도 같아요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 25,
+      "name": "유모차·보행기",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 26,
+      "name": "골프가방",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "의류수거함에 넣지 않아요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "낚싯대",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 28,
+      "name": "스티로폼 완충재·상자",
+      "category": "발포 합성수지(스티로폼)",
+      "howTo": "내용물을 비우고 깨끗이 헹군 뒤, 테이프·상표 등 다른 재질을 떼어 스티로폼으로 배출해요.",
+      "caution": "TV 등 전자제품 완충재는 가급적 구입처에 반납해요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 29,
+      "name": "유색 스티로폼 용기",
+      "category": "발포 합성수지(스티로폼)",
+      "howTo": "스티로폼 수거함으로 배출해요.",
+      "caution": "스티로폼 용기는 색상·무늬와 상관없이 스티로폼으로 배출해요. 음식물이 묻어 지워지지 않으면 종량제봉투로 배출해요.",
+      "isCommonMistake": false,
+      "basis": "누리집",
+      "sources": [
+        "S5",
+        "S2"
+      ]
+    },
+    {
+      "id": 30,
+      "name": "음식물이 묻은 스티로폼",
+      "category": "종량제봉투",
+      "howTo": "이물질 제거가 어려우면 종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "과일망",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "스티로폼처럼 보여도 재활용 대상이 아니에요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "id": 32,
+      "name": "건축용 스티로폼(단열재)",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 33,
+      "name": "골판지 상자(택배 상자)",
+      "category": "골판지류",
+      "howTo": "테이프·철핀·비닐코팅 부분을 떼고 접어서 압착한 뒤 끈으로 묶어 배출해요.",
+      "caution": "다른 종이류와 섞이지 않게 따로 보관해요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 34,
+      "name": "보냉 상자(안쪽 은박·비닐)",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "안쪽에 알루미늄박이나 비닐이 붙어 종이와 분리되지 않는 상자는 골판지로 배출하지 않아요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 35,
+      "name": "신문지",
+      "category": "종이류",
+      "howTo": "물기에 젖지 않게 반듯하게 펴서 쌓은 뒤 묶어 배출해요.",
+      "caution": "비닐코팅 광고지, 비닐류, 오물이 섞이지 않게 해요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 36,
+      "name": "책·노트·전단지",
+      "category": "종이류",
+      "howTo": "비닐 코팅 표지, 스프링, 비닐 포장지를 떼어 낸 뒤 종이류로 배출해요.",
+      "caution": "",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 37,
+      "name": "종이컵",
+      "category": "종이류(종이컵)",
+      "howTo": "내용물을 비우고 헹군 뒤 압착해 봉투에 넣거나 묶어 배출해요.",
+      "caution": "보증금 대상 1회용 컵은 반납처에 반납하면 보증금을 돌려받아요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 38,
+      "name": "양면 코팅 종이컵",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "우유팩·두유팩(종이팩)",
+      "category": "종이팩",
+      "howTo": "내용물을 비우고 헹궈 말린 뒤 빨대·비닐 등을 떼어 종이팩 전용수거함에 배출해요. 전용수거함이 없으면 끈으로 묶어 종이류 수거함에 배출해요.",
+      "caution": "소주팩·주스팩(살균팩, 멸균팩)도 종이팩이에요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 40,
+      "name": "영수증(감열지)",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "감열지는 종이류로 재활용되지 않아요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 41,
+      "name": "택배 송장(전표)",
+      "category": "종량제봉투",
+      "howTo": "떼어 내어 종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 42,
+      "name": "사진(인화지)",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 43,
+      "name": "종이호일",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 44,
+      "name": "사용한 휴지",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 45,
+      "name": "비닐코팅 광고지",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "코팅이 없는 일반 전단지는 종이류로 배출해요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "id": 46,
+      "name": "유리병",
+      "category": "유리병",
+      "howTo": "내용물을 비우고 헹군 뒤 깨지지 않게 유리병으로 배출해요. 색상은 구분하지 않아요.",
+      "caution": "소주·맥주병 등 빈용기보증금 대상은 소매점에 반납하면 보증금을 돌려받아요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 47,
+      "name": "깨진 유리",
+      "category": "종량제봉투",
+      "howTo": "신문지 등에 싸서 종량제봉투에 넣어 배출해요. 양이 많으면 특수규격마대(불연성 마대)에 배출해요.",
+      "caution": "유리병 수거함에 넣지 않아요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 48,
+      "name": "도자기·사기그릇",
+      "category": "특수규격마대",
+      "howTo": "특수규격마대(불연성 마대)에 넣어 배출해요. 크면 대형폐기물로 신고해요.",
+      "caution": "유리병이 아니에요. 화분도 같아요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 49,
+      "name": "내열유리(유리 냄비뚜껑 등)",
+      "category": "특수규격마대",
+      "howTo": "특수규격마대(불연성 마대)에 넣어 배출하거나 대형폐기물로 신고해요.",
+      "caution": "크리스탈 유리, 코팅·여러 색 유리, 조명기구 유리도 유리병으로 배출하지 않아요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 50,
+      "name": "거울·판유리",
+      "category": "특수규격마대",
+      "howTo": "특수규격마대(불연성 마대)에 넣어 배출하거나 대형폐기물로 신고해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 51,
+      "name": "음료캔·맥주캔",
+      "category": "금속캔",
+      "howTo": "내용물을 비우고 헹군 뒤, 플라스틱 뚜껑 등 다른 재질을 떼고 가능한 한 압착해 배출해요.",
+      "caution": "",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 52,
+      "name": "통조림캔",
+      "category": "금속캔",
+      "howTo": "내용물을 비우고 헹궈 배출해요.",
+      "caution": "",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 53,
+      "name": "부탄가스·스프레이 캔",
+      "category": "금속캔(기타캔류)",
+      "howTo": "통풍이 잘되는 곳에서 노즐을 눌러 내용물을 완전히 뺀 뒤 캔류로 배출해요.",
+      "caution": "내용물이 남아 있으면 화재·폭발 위험이 있어요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 54,
+      "name": "페인트·락카 통(내용물 남음)",
+      "category": "특수규격마대",
+      "howTo": "위험성을 표시하고 밀봉해 생활계 유해폐기물 수거함 또는 지자체가 정한 방법(서울시: 특수규격마대)으로 배출해요.",
+      "caution": "폭발·화재 우려가 있으면 지자체 안내에 따라 별도 수거를 신청해요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 55,
+      "name": "알루미늄 호일",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "금속캔이 아니에요. 지자체 조례에 따라 다를 수 있어요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 56,
+      "name": "고철(공구·철사·못)",
+      "category": "고철류",
+      "howTo": "이물질이 섞이지 않게 봉투에 넣거나 끈으로 묶어 배출해요.",
+      "caution": "",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 57,
+      "name": "건전지",
+      "category": "전지류",
+      "howTo": "전지수거함에 배출하거나 전자제품 대리점·시계점 등 판매처에 반납해요.",
+      "caution": "제품에서 분리할 수 있으면 전지만 빼서 배출해요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 58,
+      "name": "보조배터리",
+      "category": "전지류",
+      "howTo": "전지수거함에 배출해요.",
+      "caution": "단자가 드러나 있으면 절연테이프로 감거나 비닐팩에 밀봉해요.",
+      "isCommonMistake": true,
+      "basis": "국가지침",
+      "sources": [
+        "S1",
+        "S2",
+        "S4"
+      ]
+    },
+    {
+      "id": 59,
+      "name": "형광등·LED 조명",
+      "category": "조명제품",
+      "howTo": "깨지지 않게 형광등 수거함에 배출해요.",
+      "caution": "스탠드 등 제품에 들어 있는 형광등은 분리해서 배출해요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 60,
+      "name": "깨진 형광등",
+      "category": "종량제봉투",
+      "howTo": "신문지와 테이프로 감싸 종량제봉투에 배출해요. 양이 많으면 특수규격마대에 배출해요.",
+      "caution": "",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 61,
+      "name": "소형가전(헤어드라이어·전기밥솥 등)",
+      "category": "전기·전자제품",
+      "howTo": "소형 전기·전자제품 전용수거함에 배출해요. 수거함이 없으면 폐가전 무상 방문수거나 지자체가 정한 방법을 이용해요.",
+      "caution": "전지를 뺄 수 없는 제품은 그대로 소형가전 수거함이나 전지수거함에 배출해요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 62,
+      "name": "전자담배·블루투스 이어폰",
+      "category": "전기·전자제품",
+      "howTo": "소형 전기·전자제품 전용수거함 또는 전지수거함에 제품 그대로 배출해요.",
+      "caution": "전지를 분리할 수 없는 제품은 제품 그대로 배출해요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 63,
+      "name": "대형가전(냉장고·세탁기·TV 등)",
+      "category": "전기·전자제품",
+      "howTo": "새 제품 구입 시 판매자 회수, 폐가전 무상 방문수거, 또는 지자체 대형폐기물 수거로 배출해요.",
+      "caution": "재사용할 수 있으면 지자체 재활용센터에 팔 수도 있어요.",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 64,
+      "name": "헌옷",
+      "category": "의류",
+      "howTo": "폐의류 전용수거함에 넣거나, 문전수거 지역은 물기 없이 마대에 담거나 묶어 배출해요.",
+      "caution": "해지거나 오염돼 다시 입을 수 없는 옷은 종량제봉투로 배출해요.",
+      "isCommonMistake": true,
+      "basis": "국가지침",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 65,
+      "name": "베개",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "의류수거함에 넣지 않아요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 66,
+      "name": "솜이불·쿠션",
+      "category": "대형폐기물",
+      "howTo": "지자체에 대형폐기물로 신고한 뒤 배출해요.",
+      "caution": "의류수거함에 넣지 않아요. 서울시 표준안 기준이라 다른 지자체는 조례를 확인해요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": 67,
+      "name": "폐식용유",
+      "category": "폐식용유",
+      "howTo": "이물질이 섞이지 않게 모아 지자체·민간 수거장소나 전용수거함에 배출해요.",
+      "caution": "",
+      "isCommonMistake": false,
+      "basis": "국가지침",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "id": 68,
+      "name": "닭뼈·생선뼈",
+      "category": "종량제봉투",
+      "howTo": "음식물 쓰레기가 아니라 종량제봉투에 넣어 배출해요.",
+      "caution": "음식물 배출 기준은 지자체마다 다를 수 있어요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "id": 69,
+      "name": "조개·게 껍데기",
+      "category": "종량제봉투",
+      "howTo": "음식물 쓰레기가 아니라 종량제봉투에 넣어 배출해요.",
+      "caution": "음식물 배출 기준은 지자체마다 다를 수 있어요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "id": 70,
+      "name": "복숭아씨 등 딱딱한 과일 씨",
+      "category": "종량제봉투",
+      "howTo": "음식물 쓰레기가 아니라 종량제봉투에 넣어 배출해요.",
+      "caution": "음식물 배출 기준은 지자체마다 다를 수 있어요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "id": 71,
+      "name": "티백",
+      "category": "종량제봉투",
+      "howTo": "종량제봉투에 넣어 배출해요.",
+      "caution": "음식물 배출 기준은 지자체마다 다를 수 있어요.",
+      "isCommonMistake": true,
+      "basis": "서울시 표준안",
+      "sources": [
+        "S2"
+      ]
+    }
+  ]
+}
