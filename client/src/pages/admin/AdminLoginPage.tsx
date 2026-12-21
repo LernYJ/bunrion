@@ -1,30 +1,154 @@
-import { Button } from '@mui/material';
-import { Link as RouterLink } from 'react-router-dom';
-import type { Item, Report } from '../../../../shared/types';
-import { PageScaffold } from '../../components/PageScaffold';
+import { useState, type FormEvent } from 'react';
+import AutoFixHighOutlinedIcon from '@mui/icons-material/AutoFixHighOutlined';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Divider,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { getAdminDemoSession, setAdminDemoSession } from '../../mock/reports';
 
-type AdminLoginContract = {
-  pendingStatus?: Report['status'];
-  managedItem?: Item['id'];
-};
-
-const authPreview: AdminLoginContract = {
-  pendingStatus: '접수',
-};
+// 백엔드 인증 API 확정 시 상수 검증을 실제 POST /api/admin/login 호출로 1줄 교체 가능
+const DEMO_ADMIN_ID = 'admin@bunrion.kr';
+const DEMO_ADMIN_PW = 'bunrion1234';
 
 export function AdminLoginPage() {
+  const navigate = useNavigate();
+  const [adminId, setAdminId] = useState('');
+  const [password, setPassword] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const isAlreadyLoggedIn = getAdminDemoSession();
+
+  if (isAlreadyLoggedIn) {
+    return <Navigate to="/admin/reports" replace />;
+  }
+
+  const handleDemoFill = () => {
+    setAdminId(DEMO_ADMIN_ID);
+    setPassword(DEMO_ADMIN_PW);
+    setErrorMessage('');
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedId = adminId.trim();
+
+    if (!trimmedId || !password) {
+      setErrorMessage('아이디와 비밀번호를 모두 입력해 주세요.');
+      return;
+    }
+
+    if (trimmedId !== DEMO_ADMIN_ID || password !== DEMO_ADMIN_PW) {
+      setErrorMessage('담당자 계정 정보가 일치하지 않습니다. 하단의 시연용 계정 채우기를 이용해 보세요.');
+      return;
+    }
+
+    setAdminDemoSession(true);
+    navigate('/admin/reports');
+  };
+
   return (
-    <PageScaffold
-      audience="담당자"
-      title="담당자 로그인"
-      routePath="/admin/login"
-      description="지자체·운영 담당자가 제보 관리 화면에 접근하기 위해 인증하는 로그인 페이지입니다."
-      sharedTypeNote={`연동 예정 공통 타입: Report (초기 상태 '${authPreview.pendingStatus ?? '접수'}') / Item`}
-      actions={
-        <Button component={RouterLink} to="/admin/reports" variant="contained" color="secondary">
-          제보 목록 페이지로 이동
-        </Button>
-      }
-    />
+    <Box
+      sx={{
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'flex-start',
+        pt: { xs: 1, sm: 3 },
+      }}
+    >
+      <Card sx={{ width: '100%', maxWidth: 440 }}>
+        <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+          <Stack spacing={3}>
+            <Stack spacing={1.25} sx={{ alignItems: 'flex-start' }}>
+              <Chip
+                icon={<LockOutlinedIcon sx={{ fontSize: 16 }} />}
+                label="구청 담당자 전용"
+                size="small"
+                sx={{
+                  bgcolor: '#EFF6FF',
+                  color: 'secondary.main',
+                  fontWeight: 600,
+                  '& .MuiChip-icon': { color: 'secondary.main' },
+                }}
+              />
+              <Typography variant="h1" component="h1">
+                담당자 로그인
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                접수된 동네 분리배출 불편 제보를 확인하고 처리 상태를 관리하는 실무 인박스입니다.
+              </Typography>
+            </Stack>
+
+            {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
+
+            <Box component="form" onSubmit={handleSubmit} noValidate>
+              <Stack spacing={2}>
+                <TextField
+                  label="담당자 아이디 (이메일)"
+                  type="email"
+                  value={adminId}
+                  onChange={(e) => {
+                    setAdminId(e.target.value);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  placeholder={DEMO_ADMIN_ID}
+                  fullWidth
+                  autoComplete="username"
+                />
+                <TextField
+                  label="비밀번호"
+                  type="password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  placeholder="비밀번호 입력"
+                  fullWidth
+                  autoComplete="current-password"
+                />
+                <Button
+                  type="submit"
+                  variant="contained"
+                  color="primary"
+                  size="large"
+                  fullWidth
+                  sx={{ py: 1.25 }}
+                >
+                  제보 관리 시작하기
+                </Button>
+              </Stack>
+            </Box>
+
+            <Divider />
+
+            <Stack spacing={1}>
+              <Button
+                type="button"
+                variant="outlined"
+                color="secondary"
+                size="medium"
+                startIcon={<AutoFixHighOutlinedIcon />}
+                onClick={handleDemoFill}
+                fullWidth
+              >
+                발표·시연용 데모 계정 자동 입력
+              </Button>
+              <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
+                시연 계정: {DEMO_ADMIN_ID} / {DEMO_ADMIN_PW}
+              </Typography>
+            </Stack>
+          </Stack>
+        </CardContent>
+      </Card>
+    </Box>
   );
 }
