@@ -1,37 +1,112 @@
-import { Button } from '@mui/material';
+// 화면 2 · 품목 상세 (/items/:id)
+// 배치: 이름 → 분류 칩 → 버리는 방법(가장 크게) → 주의사항 → '목록으로' (docs/design-guide.md 5장)
+
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Skeleton,
+  Stack,
+  Typography,
+} from '@mui/material';
+import { useEffect, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import type { Item, Report } from '../../../../shared/types';
-import { PageScaffold } from '../../components/PageScaffold';
-
-type ItemDetailContract = {
-  item: Item | null;
-  relatedReportType?: Report['type'];
-};
-
-const detailFields: Array<keyof NonNullable<ItemDetailContract['item']>> = [
-  'id',
-  'name',
-  'category',
-  'howTo',
-  'caution',
-  'isCommonMistake',
-];
+import type { Item } from '../../../../shared/types';
+import { CategoryChip, CommonMistakeChip } from './citizenUi';
+import { errorMessage, getItem } from './mock';
 
 export function ItemDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
+  const [item, setItem] = useState<Item | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    setItem(null);
+    setError(null);
+    getItem(id)
+      .then((result) => {
+        if (!ignore) setItem(result);
+      })
+      .catch((err: unknown) => {
+        if (!ignore) setError(errorMessage(err));
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [id]);
+
+  const backButton = (
+    <Button component={RouterLink} to="/" variant="outlined" startIcon={<ArrowBackIcon />}>
+      목록으로
+    </Button>
+  );
+
+  if (error) {
+    return (
+      <Stack spacing={3} sx={{ alignItems: 'flex-start' }}>
+        <Alert severity="error" sx={{ width: '100%' }}>
+          {error}
+        </Alert>
+        {backButton}
+      </Stack>
+    );
+  }
+
+  if (!item) {
+    return (
+      <Card>
+        <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+          <Skeleton width="40%" height={44} />
+          <Skeleton width="20%" />
+          <Skeleton variant="rounded" height={120} sx={{ mt: 3 }} />
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
-    <PageScaffold
-      audience="시민"
-      title={`품목 상세 안내 (ID: ${id ?? '-'})`}
-      routePath="/items/:id"
-      description="선택한 품목의 분류, 올바른 배출 방법, 배출 시 주의사항을 한눈에 확인하는 상세 페이지입니다."
-      sharedTypeNote={`연동 예정 공통 타입: Item (${detailFields.join(', ')}) / Report`}
-      actions={
-        <Button component={RouterLink} to="/" variant="outlined" color="primary">
-          품목 검색으로 돌아가기
-        </Button>
-      }
-    />
+    <Stack spacing={3}>
+      <Box>
+        <Typography variant="h1" gutterBottom>
+          {item.name}
+        </Typography>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+          <CategoryChip label={item.category} />
+          {item.isCommonMistake && <CommonMistakeChip />}
+        </Stack>
+      </Box>
+
+      {/* 버리는 방법: 가장 크게, 연한 초록 바탕 + 왼쪽 에메랄드 강조선 */}
+      <Card
+        component="section"
+        sx={{
+          bgcolor: 'primary.light',
+          borderLeft: '4px solid',
+          borderLeftColor: 'primary.main',
+        }}
+      >
+        <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+          <Typography variant="h2" component="h2" gutterBottom sx={{ color: 'primary.dark' }}>
+            버리는 방법
+          </Typography>
+          <Typography sx={{ fontSize: '1.0625rem', lineHeight: 1.7 }}>{item.howTo}</Typography>
+        </CardContent>
+      </Card>
+
+      <Card component="section">
+        <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+          <Typography variant="h2" component="h2" gutterBottom>
+            주의할 점
+          </Typography>
+          <Typography color="text.secondary">{item.caution}</Typography>
+        </CardContent>
+      </Card>
+
+      <Box>{backButton}</Box>
+    </Stack>
   );
 }

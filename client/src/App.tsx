@@ -1,4 +1,3 @@
-import RecyclingOutlinedIcon from '@mui/icons-material/RecyclingOutlined';
 import {
   AppBar,
   Box,
@@ -10,6 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 import { Link as RouterLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrandMark } from './components/BrandMark';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminReportDetailPage } from './pages/admin/AdminReportDetailPage';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
@@ -17,9 +17,10 @@ import { HomePage } from './pages/citizen/HomePage';
 import { ItemDetailPage } from './pages/citizen/ItemDetailPage';
 import { MyReportPage } from './pages/citizen/MyReportPage';
 import { ReportPage } from './pages/citizen/ReportPage';
+import { WasteTypeMenu } from './pages/citizen/WasteTypeMenu';
 
+// '품목 검색'은 폐기물 분류 메뉴가 펼쳐지는 버튼이라 WasteTypeMenu로 따로 둔다.
 const CITIZEN_NAV_ITEMS = [
-  { label: '품목 검색', to: '/', isActive: (path: string) => path === '/' || path.startsWith('/items') },
   { label: '제보하기', to: '/report', isActive: (path: string) => path === '/report' },
   { label: '내 제보 현황', to: '/my-report', isActive: (path: string) => path === '/my-report' },
 ] as const;
@@ -45,7 +46,7 @@ export function App() {
                 flexShrink: 0,
               }}
             >
-              <RecyclingOutlinedIcon sx={{ color: 'primary.main', fontSize: 26 }} />
+              <BrandMark size={28} />
               <Typography variant="h6" component="span" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
                 분리온(On)
               </Typography>
@@ -57,6 +58,8 @@ export function App() {
               useFlexGap
               sx={{ alignItems: 'center', flexWrap: 'wrap' }}
             >
+              <WasteTypeMenu />
+
               {CITIZEN_NAV_ITEMS.map((item) => {
                 const active = item.isActive(pathname);
                 return (
