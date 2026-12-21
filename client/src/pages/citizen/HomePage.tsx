@@ -1,6 +1,6 @@
 // 화면 1 · 홈·검색 (/)
-// 배치: 검색창 → 폐기물 분류 칸 → '자주 틀려요' 품목 (검색할 때는 나머지 품목도 표시)
-// 폐기물 분류 칸(또는 헤더 '품목 검색' 메뉴)에서 분류를 고르면 /?type=분류 로 바뀌고 그 분류만 보여 준다.
+// 배치: 검색창 → 폐기물 분류 칸 → 품목 수 → '자주 틀려요' 품목 → 나머지 품목
+// 폐기물 분류 칸(또는 헤더 '품목 검색' 메뉴)에서 분류를 고르면 /?type=분류 로 바뀌고 그 분류의 품목만 보여 준다.
 
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import SearchIcon from '@mui/icons-material/Search';
@@ -62,10 +62,10 @@ export function HomePage() {
   }, [q]);
 
   const shown = wasteType ? items.filter((item) => wasteTypeOf(item.category) === wasteType) : items;
+  // '자주 틀려요' 품목을 위에, 나머지 품목을 그 아래에 둔다.
   const mistakes = shown.filter((item) => item.isCommonMistake);
-  // 나머지 품목은 검색할 때만 보여 준다. 검색어가 없을 때 홈에는 '자주 틀려요'만 둔다.
-  const isSearching = q.length > 0;
-  const others = isSearching ? shown.filter((item) => !item.isCommonMistake) : [];
+  const others = shown.filter((item) => !item.isCommonMistake);
+  const countLabel = q ? `'${q}' 검색 결과` : wasteType ?? '전체 품목';
 
   return (
     <Stack spacing={3}>
@@ -109,11 +109,12 @@ export function HomePage() {
             <Skeleton key={n} variant="rounded" height={64} />
           ))}
         </Stack>
-      ) : !error && mistakes.length + others.length === 0 ? (
+      ) : !error && shown.length === 0 ? (
         <Card>
           <CardContent sx={{ p: { xs: 3, sm: 4 }, textAlign: 'center' }}>
             <Typography color="text.secondary">
-              {wasteType && items.length > 0
+              {/* 검색어 없이 분류만 골랐는데 0개면 그 분류에 품목이 정말 없는 것 */}
+              {wasteType && !q
                 ? `'${wasteType}'에 해당하는 품목은 아직 준비 중이에요.`
                 : '검색 결과가 없어요. 다른 이름으로 찾아보세요.'}
             </Typography>
@@ -121,6 +122,12 @@ export function HomePage() {
         </Card>
       ) : (
         <Box sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 0.15s' }}>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>
+            {countLabel}{' '}
+            <Typography component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
+              {shown.length}개
+            </Typography>
+          </Typography>
           <Stack spacing={4}>
             {mistakes.length > 0 && (
               <ItemSection
@@ -130,7 +137,7 @@ export function HomePage() {
                 highlight
               />
             )}
-            {others.length > 0 && <ItemSection items={others} />}
+            {others.length > 0 && <ItemSection title="다른 품목" items={others} />}
           </Stack>
         </Box>
       )}
