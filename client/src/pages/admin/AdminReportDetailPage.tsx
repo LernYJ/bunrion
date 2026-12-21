@@ -22,14 +22,12 @@ import {
   Typography,
 } from '@mui/material';
 import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { getReport, getReports, updateReportStatus } from '../../api/reports';
 import {
   REPORT_STATUSES,
   REPORT_STATUS_STYLE,
   REPORT_TYPE_STYLE,
-  fetchAdminReportById,
-  fetchAdminReports,
   formatReportDateKst,
-  patchAdminReportStatus,
   type Report,
   type ReportStatus,
 } from '../../mock/reports';
@@ -76,7 +74,7 @@ export function AdminReportDetailPage() {
     }
 
     let active = true;
-    fetchAdminReports()
+    getReports()
       .then((list) => {
         if (!active) return;
         setOrderedIds(list.map((item) => item.id));
@@ -97,7 +95,7 @@ export function AdminReportDetailPage() {
     setConfirmTargetStatus(null);
     setSnackbarOpen(false);
     try {
-      const data = await fetchAdminReportById(parsedId);
+      const data = await getReport(parsedId);
       if (!mountedRef.current) return;
       setReport(data);
     } catch (error) {
@@ -125,7 +123,7 @@ export function AdminReportDetailPage() {
     setUpdating(true);
     setErrorMessage('');
     try {
-      const updated = await patchAdminReportStatus(report.id, { status: nextStatus });
+      const updated = await updateReportStatus(report.id, nextStatus);
       if (!mountedRef.current) return;
 
       if (!updated) {
