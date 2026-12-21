@@ -13,7 +13,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { getAdminDemoSession, setAdminDemoSession } from '../../mock/reports';
 
 // 백엔드 인증 API 확정 시 상수 검증을 실제 POST /api/admin/login 호출로 1줄 교체 가능
@@ -26,6 +26,10 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const isAlreadyLoggedIn = getAdminDemoSession();
+
+  if (isAlreadyLoggedIn) {
+    return <Navigate to="/admin/reports" replace />;
+  }
 
   const handleDemoFill = () => {
     setAdminId(DEMO_ADMIN_ID);
@@ -82,19 +86,6 @@ export function AdminLoginPage() {
                 접수된 동네 분리배출 불편 제보를 확인하고 처리 상태를 관리하는 실무 인박스입니다.
               </Typography>
             </Stack>
-
-            {isAlreadyLoggedIn && (
-              <Alert
-                severity="info"
-                action={
-                  <Button component={RouterLink} to="/admin/reports" size="small" color="inherit">
-                    바로가기
-                  </Button>
-                }
-              >
-                담당자 시연 세션이 활성화되어 있습니다.
-              </Alert>
-            )}
 
             {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
 

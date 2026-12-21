@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
@@ -11,22 +11,40 @@ import {
   Card,
   CardContent,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   Divider,
   Snackbar,
   Stack,
   Typography,
 } from '@mui/material';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   REPORT_STATUSES,
   REPORT_STATUS_STYLE,
   REPORT_TYPE_STYLE,
   fetchAdminReportById,
+  fetchAdminReports,
   formatReportDateKst,
   patchAdminReportStatus,
   type Report,
   type ReportStatus,
 } from '../../mock/reports';
+
+type DetailLocationState = {
+  orderedIds?: unknown;
+} | null;
+
+function parseOrderedIds(state: unknown): number[] | null {
+  if (!state || typeof state !== 'object') return null;
+  const raw = (state as DetailLocationState)?.orderedIds;
+  if (!Array.isArray(raw)) return null;
+  const valid = raw.filter((v): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0);
+  return valid.length > 0 ? valid : null;
+}
 
 const URGENCY_LABELS: Record<1 | 2 | 3, { label: string; bg: string; color: string }> = {
   1: { label: '긴급도 1 · 낮음', bg: '#F1F5F9', color: '#475569' },
@@ -36,41 +54,120 @@ const URGENCY_LABELS: Record<1 | 2 | 3, { label: string; bg: string; color: stri
 
 export function AdminReportDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
   const parsedId = id && /^\d+$/.test(id) ? Number(id) : NaN;
+  const stateOrderedIds = parseOrderedIds(location.state);
 
   const [report, setReport] = useState<Report | null>(null);
+  const [orderedIds, setOrderedIds] = useState<number[]>(() => stateOrderedIds ?? []);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [confirmTargetStatus, setConfirmTargetStatus] = useState<ReportStatus | null>(null);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setFeedbackMessage('');
+    if (stateOrderedIds) {
+      setOrderedIds(stateOrderedIds);
+      return;
+    }
 
-    fetchAdminReportById(parsedId).then((data) => {
-      if (!active) return;
-      setReport(data);
-      setLoading(false);
-    });
+    let active = true;
+    fetchAdminReports()
+      .then((list) => {
+        if (!active) return;
+        setOrderedIds(list.map((item) => item.id));
+      })
+      .catch(() => {
+        // 연속 이동용 목록 조회 실패 시 기본 네비게이션만 유지
+      });
 
     return () => {
       active = false;
     };
+  }, [location.state]);
+
+  const loadReportDetail = useCallback(async () => {
+    setLoading(true);
+    setFeedbackMessage('');
+    setErrorMessage('');
+    setConfirmTargetStatus(null);
+    setSnackbarOpen(false);
+    try {
+      const data = await fetchAdminReportById(parsedId);
+      if (!mountedRef.current) return;
+      setReport(data);
+    } catch (error) {
+      if (!mountedRef.current) return;
+      setErrorMessage(
+        error instanceof Error ? error.message : '제보 상세 정보를 불러오는 중 오류가 발생했습니다.',
+      );
+    } finally {
+      if (mountedRef.current) {
+        setLoading(false);
+      }
+    }
   }, [parsedId]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void loadReportDetail();
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [loadReportDetail]);
 
   const handleStatusChange = async (nextStatus: ReportStatus) => {
     if (!report || updating) return;
     setUpdating(true);
-    const updated = await patchAdminReportStatus(report.id, { status: nextStatus });
-    setUpdating(false);
+    setErrorMessage('');
+    try {
+      const updated = await patchAdminReportStatus(report.id, { status: nextStatus });
+      if (!mountedRef.current) return;
 
-    if (updated) {
+      if (!updated) {
+        setErrorMessage('해당 제보를 찾을 수 없어 처리 상태를 변경하지 못했습니다.');
+        return;
+      }
+
       setReport(updated);
       setFeedbackMessage(`신고 #${updated.id}의 처리 상태를 '${updated.status}'(으)로 반영했습니다.`);
       setSnackbarOpen(true);
+    } catch (error) {
+      if (!mountedRef.current) return;
+      setErrorMessage(
+        error instanceof Error ? error.message : '처리 상태 변경 중 오류가 발생했습니다.',
+      );
+    } finally {
+      if (mountedRef.current) {
+        setUpdating(false);
+      }
     }
+  };
+
+  const handleStatusClick = (nextStatus: ReportStatus) => {
+    if (!report || updating) return;
+    if (nextStatus === report.status) return;
+
+    const currentIdx = REPORT_STATUSES.indexOf(report.status);
+    const nextIdx = REPORT_STATUSES.indexOf(nextStatus);
+
+    if (nextIdx > currentIdx) {
+      void handleStatusChange(nextStatus);
+      return;
+    }
+
+    setConfirmTargetStatus(nextStatus);
+  };
+
+  const handleConfirmRollback = () => {
+    if (!confirmTargetStatus) return;
+    const target = confirmTargetStatus;
+    setConfirmTargetStatus(null);
+    void handleStatusChange(target);
   };
 
   if (loading) {
@@ -82,6 +179,49 @@ export function AdminReportDetailPage() {
           </Typography>
         </CardContent>
       </Card>
+    );
+  }
+
+  if (!report && errorMessage) {
+    return (
+      <Stack spacing={2}>
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => void loadReportDetail()}>
+              다시 시도
+            </Button>
+          }
+        >
+          {errorMessage}
+        </Alert>
+        <Card>
+          <CardContent sx={{ p: { xs: 3, sm: 4 }, textAlign: 'center' }}>
+            <Stack spacing={2} sx={{ alignItems: 'center', py: 2 }}>
+              <Typography variant="h2" component="h1">
+                제보 상세 정보를 불러오지 못했습니다
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                서버 연결 상태를 확인한 뒤 다시 시도하거나 목록으로 돌아가 주세요.
+              </Typography>
+              <Stack direction="row" spacing={1.5} useFlexGap>
+                <Button variant="outlined" color="primary" onClick={() => void loadReportDetail()}>
+                  다시 시도
+                </Button>
+                <Button
+                  component={RouterLink}
+                  to="/admin/reports"
+                  variant="contained"
+                  color="primary"
+                  startIcon={<ArrowBackIcon />}
+                >
+                  제보 목록으로 돌아가기
+                </Button>
+              </Stack>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Stack>
     );
   }
 
@@ -119,12 +259,22 @@ export function AdminReportDetailPage() {
 
   const statusStyle = REPORT_STATUS_STYLE[report.status];
   const typeStyle = REPORT_TYPE_STYLE[report.type];
+  const currentIndex = orderedIds.indexOf(report.id);
+  const hasSequence = currentIndex !== -1 && orderedIds.length > 0;
+  const prevId = hasSequence && currentIndex > 0 ? orderedIds[currentIndex - 1] : null;
+  const nextId =
+    hasSequence && currentIndex < orderedIds.length - 1 ? orderedIds[currentIndex + 1] : null;
+
+  const handleMoveToReport = (targetId: number | null) => {
+    if (targetId === null) return;
+    navigate(`/admin/reports/${targetId}`, { state: { orderedIds } });
+  };
 
   return (
     <Stack spacing={2.5}>
       <Stack
         direction="row"
-        spacing={2}
+        spacing={1.5}
         useFlexGap
         sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
       >
@@ -138,14 +288,68 @@ export function AdminReportDetailPage() {
           ← 목록으로 돌아가기
         </Button>
 
-        <Typography
-          variant="body1"
-          className="tabular-nums"
-          sx={{ fontWeight: 700, color: 'text.primary' }}
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
         >
-          신고 번호 #{report.id}
-        </Typography>
+          <Button
+            variant="outlined"
+            color="inherit"
+            size="small"
+            disabled={prevId === null}
+            onClick={() => handleMoveToReport(prevId)}
+            sx={{
+              color: 'text.primary',
+              borderColor: 'divider',
+              bgcolor: 'background.paper',
+            }}
+          >
+            ← 이전 제보
+          </Button>
+          <Typography
+            variant="body2"
+            className="tabular-nums"
+            sx={{
+              px: 1,
+              fontWeight: 600,
+              color: 'text.secondary',
+              minWidth: 52,
+              textAlign: 'center',
+            }}
+          >
+            {hasSequence ? `${currentIndex + 1} / ${orderedIds.length}` : '— / —'}
+          </Typography>
+          <Button
+            variant="outlined"
+            color="inherit"
+            size="small"
+            disabled={nextId === null}
+            onClick={() => handleMoveToReport(nextId)}
+            sx={{
+              color: 'text.primary',
+              borderColor: 'divider',
+              bgcolor: 'background.paper',
+            }}
+          >
+            다음 제보 →
+          </Button>
+          <Typography
+            variant="body1"
+            className="tabular-nums"
+            sx={{ fontWeight: 700, color: 'text.primary', ml: 0.5 }}
+          >
+            신고 번호 #{report.id}
+          </Typography>
+        </Stack>
       </Stack>
+
+      {errorMessage && (
+        <Alert severity="error" onClose={() => setErrorMessage('')}>
+          {errorMessage}
+        </Alert>
+      )}
 
       {feedbackMessage && (
         <Alert severity="success" onClose={() => setFeedbackMessage('')}>
@@ -191,7 +395,7 @@ export function AdminReportDetailPage() {
 
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', mb: 1 }}>
-                처리 상태 변경 (클릭 1회로 즉시 반영 · 역방향 전환 가능)
+                처리 상태 변경 (다음 단계는 즉시 반영 · 이전 단계는 확인 후 변경)
               </Typography>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} useFlexGap>
                 {REPORT_STATUSES.map((status, idx) => {
@@ -202,7 +406,7 @@ export function AdminReportDetailPage() {
                       key={status}
                       variant={isCurrent ? 'contained' : 'outlined'}
                       disabled={updating}
-                      onClick={() => handleStatusChange(status)}
+                      onClick={() => handleStatusClick(status)}
                       startIcon={isCurrent ? <CheckCircleOutlineIcon /> : undefined}
                       sx={{
                         flex: 1,
@@ -293,6 +497,46 @@ export function AdminReportDetailPage() {
           </Stack>
         </CardContent>
       </Card>
+
+      <Dialog
+        open={confirmTargetStatus !== null}
+        onClose={() => setConfirmTargetStatus(null)}
+        aria-labelledby="rollback-status-dialog-title"
+        aria-describedby="rollback-status-dialog-description"
+      >
+        <DialogTitle id="rollback-status-dialog-title" sx={{ fontWeight: 700 }}>
+          이전 단계로 상태를 되돌리시겠습니까?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="rollback-status-dialog-description" sx={{ color: 'text.secondary' }}>
+            {confirmTargetStatus
+              ? `신고 #${report.id}의 현재 상태('${report.status}')를 '${confirmTargetStatus}'(으)로 되돌립니다. 실수로 변경했거나 현장 재확인이 필요한 경우에만 진행해 주세요.`
+              : ''}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button
+            variant="outlined"
+            color="inherit"
+            onClick={() => setConfirmTargetStatus(null)}
+            sx={{ color: 'text.secondary', borderColor: 'divider' }}
+          >
+            취소
+          </Button>
+          <Button
+            variant="contained"
+            color="warning"
+            onClick={handleConfirmRollback}
+            sx={{
+              bgcolor: '#D97706',
+              color: '#FFFFFF',
+              '&:hover': { bgcolor: '#B45309' },
+            }}
+          >
+            되돌리기 확인
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Snackbar
         open={snackbarOpen}

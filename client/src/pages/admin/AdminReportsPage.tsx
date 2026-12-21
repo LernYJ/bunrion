@@ -1,22 +1,30 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import FilterListOutlinedIcon from '@mui/icons-material/FilterListOutlined';
 import InboxOutlinedIcon from '@mui/icons-material/InboxOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import RestartAltOutlinedIcon from '@mui/icons-material/RestartAltOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import {
+  Alert,
   Box,
   Button,
   Card,
+  CardActionArea,
   CardContent,
   Chip,
+  Collapse,
   Divider,
   IconButton,
   InputAdornment,
   LinearProgress,
   List,
   ListItemButton,
+  MenuItem,
+  Select,
   Stack,
   TextField,
   Typography,
@@ -24,7 +32,6 @@ import {
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
   DAEJEON_DISTRICTS,
-  REPORT_STATUSES,
   REPORT_STATUS_STYLE,
   REPORT_TYPES,
   REPORT_TYPE_STYLE,
@@ -50,27 +57,82 @@ function matchesSearchKeyword(report: Report, normalizedQuery: string): boolean 
   );
 }
 
+type SortMode = 'newest' | 'oldest' | 'pending_first';
+
+const STATUS_SORT_PRIORITY: Record<ReportStatus, number> = {
+  접수: 0,
+  처리중: 1,
+  완료: 2,
+};
+
+const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
+  { value: 'newest', label: '최신순' },
+  { value: 'pending_first', label: '미처리 우선' },
+  { value: 'oldest', label: '오래된순' },
+];
+
+function getTimestamp(iso: string): number {
+  const ms = new Date(iso).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function sortReports(reports: Report[], sortMode: SortMode): Report[] {
+  return [...reports].sort((a, b) => {
+    if (sortMode === 'oldest') {
+      const timeDiff = getTimestamp(a.createdAt) - getTimestamp(b.createdAt);
+      return timeDiff !== 0 ? timeDiff : a.id - b.id;
+    }
+
+    if (sortMode === 'pending_first') {
+      const statusDiff = STATUS_SORT_PRIORITY[a.status] - STATUS_SORT_PRIORITY[b.status];
+      if (statusDiff !== 0) return statusDiff;
+    }
+
+    const timeDiff = getTimestamp(b.createdAt) - getTimestamp(a.createdAt);
+    return timeDiff !== 0 ? timeDiff : b.id - a.id;
+  });
+}
+
 export function AdminReportsPage() {
   const navigate = useNavigate();
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
   const [statusFilter, setStatusFilter] = useState<ReportStatus | ''>('');
   const [typeFilter, setTypeFilter] = useState<ReportType | ''>('');
   const [districtFilter, setDistrictFilter] = useState<ReportDistrict | ''>('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortMode, setSortMode] = useState<SortMode>('newest');
+  const [showDetailFilters, setShowDetailFilters] = useState(false);
+  const mountedRef = useRef(true);
   const isLoggedIn = getAdminDemoSession();
 
-  useEffect(() => {
-    let active = true;
-    fetchAdminReports().then((data) => {
-      if (!active) return;
+  const loadReports = useCallback(async () => {
+    setLoading(true);
+    setErrorMessage('');
+    try {
+      const data = await fetchAdminReports();
+      if (!mountedRef.current) return;
       setReports(data);
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
+    } catch (error) {
+      if (!mountedRef.current) return;
+      setErrorMessage(
+        error instanceof Error ? error.message : '제보 목록을 불러오는 중 오류가 발생했습니다.',
+      );
+    } finally {
+      if (mountedRef.current) {
+        setLoading(false);
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void loadReports();
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [loadReports]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -87,32 +149,8 @@ export function AdminReportsPage() {
     }
 
     const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return { total, pending, inProgress, completionRate };
+    return { total, pending, inProgress, completed, completionRate };
   }, [reports]);
-
-  const statusBaseReports = useMemo(
-    () =>
-      reports.filter((report) => {
-        if (typeFilter && report.type !== typeFilter) return false;
-        if (districtFilter && extractReportDistrict(report.address) !== districtFilter) return false;
-        if (!matchesSearchKeyword(report, normalizedQuery)) return false;
-        return true;
-      }),
-    [reports, typeFilter, districtFilter, normalizedQuery],
-  );
-
-  const statusCounts = useMemo(() => {
-    const counts: Record<'all' | ReportStatus, number> = {
-      all: statusBaseReports.length,
-      접수: 0,
-      처리중: 0,
-      완료: 0,
-    };
-    for (const report of statusBaseReports) {
-      counts[report.status] += 1;
-    }
-    return counts;
-  }, [statusBaseReports]);
 
   const districtBaseReports = useMemo(
     () =>
@@ -147,14 +185,29 @@ export function AdminReportsPage() {
     return hasEtc ? [...DAEJEON_DISTRICTS, '기타'] : [...DAEJEON_DISTRICTS];
   }, [reports, districtFilter]);
 
-  const filteredReports = useMemo(
-    () =>
-      statusBaseReports.filter((report) => {
-        if (statusFilter && report.status !== statusFilter) return false;
-        return true;
-      }),
-    [statusBaseReports, statusFilter],
-  );
+  const filteredReports = useMemo(() => {
+    const matched = reports.filter((report) => {
+      if (statusFilter && report.status !== statusFilter) return false;
+      if (typeFilter && report.type !== typeFilter) return false;
+      if (districtFilter && extractReportDistrict(report.address) !== districtFilter) return false;
+      if (!matchesSearchKeyword(report, normalizedQuery)) return false;
+      return true;
+    });
+    return sortReports(matched, sortMode);
+  }, [reports, statusFilter, typeFilter, districtFilter, normalizedQuery, sortMode]);
+
+  const orderedIds = useMemo(() => filteredReports.map((report) => report.id), [filteredReports]);
+  const activeDetailFilterCount = (typeFilter ? 1 : 0) + (districtFilter ? 1 : 0);
+  const hasAnyActiveFilter =
+    Boolean(statusFilter) || Boolean(typeFilter) || Boolean(districtFilter) || Boolean(searchQuery);
+
+  const handleToggleStatusCard = (target: ReportStatus | '') => {
+    if (target === '') {
+      setStatusFilter('');
+      return;
+    }
+    setStatusFilter((prev) => (prev === target ? '' : target));
+  };
 
   const handleResetFilters = () => {
     setStatusFilter('');
@@ -169,7 +222,7 @@ export function AdminReportsPage() {
   };
 
   return (
-    <Stack spacing={2.5}>
+    <Stack spacing={2}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={2}
@@ -184,7 +237,7 @@ export function AdminReportsPage() {
             </Typography>
           </Stack>
           <Typography variant="body2" color="text.secondary">
-            최신 접수순으로 정렬된 대전 지역 제보 목록입니다. 행을 클릭해 처리 상태를 변경하세요.
+            상단 상태 카드를 눌러 빠르게 필터링하고, 행을 클릭해 처리 상태를 변경하세요.
           </Typography>
         </Box>
 
@@ -207,93 +260,184 @@ export function AdminReportsPage() {
           gap: 1.5,
         }}
       >
-        <Card>
-          <CardContent sx={{ px: 2, py: 1.75, '&:last-child': { pb: 1.75 } }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              전체 제보
-            </Typography>
-            <Typography variant="h2" className="tabular-nums" sx={{ mt: 0.5, fontSize: '1.35rem' }}>
-              {overallSummary.total}건
-            </Typography>
-          </CardContent>
+        <Card
+          sx={{
+            borderWidth: statusFilter === '' ? 2 : 1,
+            borderColor: statusFilter === '' ? 'primary.main' : 'divider',
+            bgcolor: statusFilter === '' ? 'primary.light' : 'background.paper',
+          }}
+        >
+          <CardActionArea
+            aria-pressed={statusFilter === ''}
+            onClick={() => handleToggleStatusCard('')}
+            sx={{ height: '100%', textAlign: 'left' }}
+          >
+            <CardContent sx={{ px: 2, py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Typography
+                variant="caption"
+                sx={{ fontWeight: 600, color: statusFilter === '' ? 'primary.dark' : 'text.secondary' }}
+              >
+                전체 제보
+              </Typography>
+              <Typography variant="h2" className="tabular-nums" sx={{ mt: 0.25, fontSize: '1.35rem' }}>
+                {overallSummary.total}건
+              </Typography>
+            </CardContent>
+          </CardActionArea>
         </Card>
 
-        <Card>
-          <CardContent sx={{ px: 2, py: 1.75, '&:last-child': { pb: 1.75 } }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              미처리(접수)
-            </Typography>
-            <Typography
-              variant="h2"
-              className="tabular-nums"
-              sx={{ mt: 0.5, fontSize: '1.35rem', color: '#B91C1C' }}
-            >
-              {overallSummary.pending}건
-            </Typography>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent sx={{ px: 2, py: 1.75, '&:last-child': { pb: 1.75 } }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              처리중
-            </Typography>
-            <Typography
-              variant="h2"
-              className="tabular-nums"
-              sx={{ mt: 0.5, fontSize: '1.35rem', color: '#1D4ED8' }}
-            >
-              {overallSummary.inProgress}건
-            </Typography>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent sx={{ px: 2, py: 1.75, '&:last-child': { pb: 1.75 } }}>
-            <Stack
-              direction="row"
-              useFlexGap
-              sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
-            >
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                처리 완료율
+        <Card
+          sx={{
+            borderWidth: statusFilter === '접수' ? 2 : 1,
+            borderColor:
+              statusFilter === '접수' ? REPORT_STATUS_STYLE['접수'].color : 'divider',
+            bgcolor:
+              statusFilter === '접수' ? REPORT_STATUS_STYLE['접수'].bg : 'background.paper',
+          }}
+        >
+          <CardActionArea
+            aria-pressed={statusFilter === '접수'}
+            onClick={() => handleToggleStatusCard('접수')}
+            sx={{ height: '100%', textAlign: 'left' }}
+          >
+            <CardContent sx={{ px: 2, py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  fontWeight: 600,
+                  color:
+                    statusFilter === '접수'
+                      ? REPORT_STATUS_STYLE['접수'].color
+                      : 'text.secondary',
+                }}
+              >
+                미처리(접수)
               </Typography>
               <Typography
-                variant="body1"
+                variant="h2"
                 className="tabular-nums"
-                sx={{ fontWeight: 700, color: 'primary.dark' }}
+                sx={{ mt: 0.25, fontSize: '1.35rem', color: '#B91C1C' }}
               >
-                {overallSummary.completionRate}%
+                {overallSummary.pending}건
               </Typography>
-            </Stack>
-            <LinearProgress
-              variant="determinate"
-              value={overallSummary.completionRate}
-              aria-label="전체 제보 처리 완료율"
-              sx={{
-                mt: 1.25,
-                height: 6,
-                borderRadius: 999,
-                bgcolor: '#E2E8F0',
-                '& .MuiLinearProgress-bar': {
+            </CardContent>
+          </CardActionArea>
+        </Card>
+
+        <Card
+          sx={{
+            borderWidth: statusFilter === '처리중' ? 2 : 1,
+            borderColor:
+              statusFilter === '처리중' ? REPORT_STATUS_STYLE['처리중'].color : 'divider',
+            bgcolor:
+              statusFilter === '처리중' ? REPORT_STATUS_STYLE['처리중'].bg : 'background.paper',
+          }}
+        >
+          <CardActionArea
+            aria-pressed={statusFilter === '처리중'}
+            onClick={() => handleToggleStatusCard('처리중')}
+            sx={{ height: '100%', textAlign: 'left' }}
+          >
+            <CardContent sx={{ px: 2, py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  fontWeight: 600,
+                  color:
+                    statusFilter === '처리중'
+                      ? REPORT_STATUS_STYLE['처리중'].color
+                      : 'text.secondary',
+                }}
+              >
+                처리중
+              </Typography>
+              <Typography
+                variant="h2"
+                className="tabular-nums"
+                sx={{ mt: 0.25, fontSize: '1.35rem', color: '#1D4ED8' }}
+              >
+                {overallSummary.inProgress}건
+              </Typography>
+            </CardContent>
+          </CardActionArea>
+        </Card>
+
+        <Card
+          sx={{
+            borderWidth: statusFilter === '완료' ? 2 : 1,
+            borderColor: statusFilter === '완료' ? 'primary.main' : 'divider',
+            bgcolor: statusFilter === '완료' ? 'primary.light' : 'background.paper',
+          }}
+        >
+          <CardActionArea
+            aria-pressed={statusFilter === '완료'}
+            onClick={() => handleToggleStatusCard('완료')}
+            sx={{ height: '100%', textAlign: 'left' }}
+          >
+            <CardContent sx={{ px: 2, py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Stack
+                direction="row"
+                useFlexGap
+                sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 1 }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 600,
+                    color: statusFilter === '완료' ? 'primary.dark' : 'text.secondary',
+                  }}
+                >
+                  완료 · 완료율
+                </Typography>
+                <Typography
+                  variant="caption"
+                  className="tabular-nums"
+                  sx={{ fontWeight: 700, color: 'primary.dark' }}
+                >
+                  {overallSummary.completionRate}%
+                </Typography>
+              </Stack>
+              <Typography
+                variant="h2"
+                className="tabular-nums"
+                sx={{ mt: 0.25, fontSize: '1.35rem', color: 'primary.dark' }}
+              >
+                {overallSummary.completed}건
+              </Typography>
+              <LinearProgress
+                variant="determinate"
+                value={overallSummary.completionRate}
+                aria-label="전체 제보 처리 완료율"
+                sx={{
+                  mt: 0.75,
+                  height: 5,
                   borderRadius: 999,
-                  bgcolor: 'primary.main',
-                },
-              }}
-            />
-          </CardContent>
+                  bgcolor: statusFilter === '완료' ? '#D1FAE5' : '#E2E8F0',
+                  '& .MuiLinearProgress-bar': {
+                    borderRadius: 999,
+                    bgcolor: 'primary.main',
+                  },
+                }}
+              />
+            </CardContent>
+          </CardActionArea>
         </Card>
       </Box>
 
       <Card>
-        <CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
-          <Stack spacing={2}>
+        <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.25}
+            useFlexGap
+            sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}
+          >
             <TextField
               size="small"
               fullWidth
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="주소, 신고 내용 또는 번호(#id)로 검색하세요"
+              placeholder="주소·내용·#번호 검색"
               aria-label="제보 검색"
               slotProps={{
                 input: {
@@ -316,6 +460,7 @@ export function AdminReportsPage() {
                 },
               }}
               sx={{
+                flex: 1,
                 '& .MuiOutlinedInput-root': {
                   bgcolor: '#F8FAFC',
                   borderRadius: 2,
@@ -323,166 +468,203 @@ export function AdminReportsPage() {
               }}
             />
 
-            <Stack spacing={1}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                처리 상태 요약
-              </Typography>
-              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                <Chip
-                  clickable
-                  label={
-                    <Box component="span" className="tabular-nums">
-                      전체 {statusCounts.all}
-                    </Box>
-                  }
-                  onClick={() => setStatusFilter('')}
-                  sx={{
-                    fontWeight: 600,
-                    bgcolor: statusFilter === '' ? 'primary.main' : '#F8FAFC',
-                    color: statusFilter === '' ? 'primary.contrastText' : 'text.primary',
-                    border: '1px solid',
-                    borderColor: statusFilter === '' ? 'primary.main' : 'divider',
-                    '&:hover': {
-                      bgcolor: statusFilter === '' ? 'primary.dark' : '#F1F5F9',
-                    },
-                  }}
-                />
-                {REPORT_STATUSES.map((status) => {
-                  const selected = statusFilter === status;
-                  const style = REPORT_STATUS_STYLE[status];
-                  return (
-                    <Chip
-                      key={status}
-                      clickable
-                      label={
-                        <Box component="span" className="tabular-nums">
-                          {status} {statusCounts[status]}
-                        </Box>
-                      }
-                      onClick={() => setStatusFilter(selected ? '' : status)}
-                      sx={{
-                        fontWeight: 600,
-                        bgcolor: selected ? style.color : style.bg,
-                        color: selected ? '#FFFFFF' : style.color,
-                        border: '1px solid',
-                        borderColor: selected ? style.color : style.border,
-                        '&:hover': {
-                          bgcolor: selected ? style.color : style.bg,
-                          opacity: 0.92,
-                        },
-                      }}
-                    />
-                  );
-                })}
-              </Stack>
-            </Stack>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexShrink: 0 }}>
+              <Select
+                size="small"
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                inputProps={{ 'aria-label': '제보 정렬 기준' }}
+                sx={{
+                  minWidth: 132,
+                  flex: { xs: 1, sm: 'initial' },
+                  bgcolor: '#F8FAFC',
+                  borderRadius: 2,
+                  fontSize: '0.875rem',
+                  fontWeight: 600,
+                }}
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <MenuItem key={option.value} value={option.value}>
+                    {option.label}
+                  </MenuItem>
+                ))}
+              </Select>
 
-            <Divider />
-
-            <Stack spacing={1}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                제보 유형 필터
-              </Typography>
-              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                <Chip
-                  clickable
-                  size="small"
-                  label="전체"
-                  onClick={() => setTypeFilter('')}
-                  sx={{
-                    fontWeight: 600,
-                    bgcolor: typeFilter === '' ? '#0F172A' : '#F8FAFC',
-                    color: typeFilter === '' ? '#FFFFFF' : 'text.secondary',
-                    border: '1px solid',
-                    borderColor: typeFilter === '' ? '#0F172A' : 'divider',
-                    '&:hover': {
-                      bgcolor: typeFilter === '' ? '#1E293B' : '#F1F5F9',
-                    },
-                  }}
-                />
-                {REPORT_TYPES.map((type) => {
-                  const selected = typeFilter === type;
-                  return (
-                    <Chip
-                      key={type}
-                      clickable
-                      size="small"
-                      label={type}
-                      onClick={() => setTypeFilter(selected ? '' : type)}
-                      sx={{
-                        fontWeight: 600,
-                        bgcolor: selected ? 'secondary.main' : '#F8FAFC',
-                        color: selected ? '#FFFFFF' : 'text.secondary',
-                        border: '1px solid',
-                        borderColor: selected ? 'secondary.main' : 'divider',
-                        '&:hover': {
-                          bgcolor: selected ? 'secondary.dark' : '#F1F5F9',
-                        },
-                      }}
-                    />
-                  );
-                })}
-              </Stack>
-            </Stack>
-
-            <Divider />
-
-            <Stack spacing={1}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                자치구 빠른 필터
-              </Typography>
-              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                <Chip
-                  clickable
-                  size="small"
-                  label={
-                    <Box component="span" className="tabular-nums">
-                      전체 {districtBaseReports.length}
-                    </Box>
-                  }
-                  onClick={() => setDistrictFilter('')}
-                  sx={{
-                    fontWeight: 600,
-                    bgcolor: districtFilter === '' ? 'primary.main' : '#F8FAFC',
-                    color: districtFilter === '' ? 'primary.contrastText' : 'text.secondary',
-                    border: '1px solid',
-                    borderColor: districtFilter === '' ? 'primary.main' : 'divider',
-                    '&:hover': {
-                      bgcolor: districtFilter === '' ? 'primary.dark' : '#F1F5F9',
-                    },
-                  }}
-                />
-                {visibleDistricts.map((district) => {
-                  const selected = districtFilter === district;
-                  return (
-                    <Chip
-                      key={district}
-                      clickable
-                      size="small"
-                      label={
-                        <Box component="span" className="tabular-nums">
-                          {district} {districtCounts[district]}
-                        </Box>
-                      }
-                      onClick={() => setDistrictFilter(selected ? '' : district)}
-                      sx={{
-                        fontWeight: 600,
-                        bgcolor: selected ? 'primary.light' : '#F8FAFC',
-                        color: selected ? 'primary.dark' : 'text.secondary',
-                        border: '1px solid',
-                        borderColor: selected ? 'primary.main' : 'divider',
-                        '&:hover': {
-                          bgcolor: selected ? 'primary.light' : '#F1F5F9',
-                        },
-                      }}
-                    />
-                  );
-                })}
-              </Stack>
+              <Button
+                size="small"
+                variant={showDetailFilters || activeDetailFilterCount > 0 ? 'contained' : 'outlined'}
+                color={showDetailFilters || activeDetailFilterCount > 0 ? 'primary' : 'inherit'}
+                startIcon={<FilterListOutlinedIcon />}
+                endIcon={showDetailFilters ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                aria-expanded={showDetailFilters}
+                onClick={() => setShowDetailFilters((prev) => !prev)}
+                sx={{
+                  px: 1.5,
+                  minHeight: 40,
+                  flexShrink: 0,
+                  fontWeight: 600,
+                  color:
+                    showDetailFilters || activeDetailFilterCount > 0
+                      ? 'primary.contrastText'
+                      : 'text.primary',
+                  borderColor:
+                    showDetailFilters || activeDetailFilterCount > 0 ? 'primary.main' : 'divider',
+                  bgcolor:
+                    showDetailFilters || activeDetailFilterCount > 0 ? 'primary.main' : '#F8FAFC',
+                  '&:hover': {
+                    bgcolor:
+                      showDetailFilters || activeDetailFilterCount > 0 ? 'primary.dark' : '#F1F5F9',
+                  },
+                }}
+              >
+                상세 필터
+                {activeDetailFilterCount > 0 ? (
+                  <Box component="span" className="tabular-nums" sx={{ ml: 0.5 }}>
+                    ({activeDetailFilterCount})
+                  </Box>
+                ) : null}
+              </Button>
             </Stack>
           </Stack>
+
+          <Collapse in={showDetailFilters}>
+            <Divider sx={{ my: 2 }} />
+            <Stack spacing={2}>
+              <Stack spacing={1}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                  제보 유형 필터
+                </Typography>
+                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                  <Chip
+                    clickable
+                    size="small"
+                    label="전체"
+                    onClick={() => setTypeFilter('')}
+                    sx={{
+                      fontWeight: 600,
+                      bgcolor: typeFilter === '' ? '#0F172A' : '#F8FAFC',
+                      color: typeFilter === '' ? '#FFFFFF' : 'text.secondary',
+                      border: '1px solid',
+                      borderColor: typeFilter === '' ? '#0F172A' : 'divider',
+                      '&:hover': {
+                        bgcolor: typeFilter === '' ? '#1E293B' : '#F1F5F9',
+                      },
+                    }}
+                  />
+                  {REPORT_TYPES.map((type) => {
+                    const selected = typeFilter === type;
+                    return (
+                      <Chip
+                        key={type}
+                        clickable
+                        size="small"
+                        label={type}
+                        onClick={() => setTypeFilter(selected ? '' : type)}
+                        sx={{
+                          fontWeight: 600,
+                          bgcolor: selected ? 'secondary.main' : '#F8FAFC',
+                          color: selected ? '#FFFFFF' : 'text.secondary',
+                          border: '1px solid',
+                          borderColor: selected ? 'secondary.main' : 'divider',
+                          '&:hover': {
+                            bgcolor: selected ? 'secondary.dark' : '#F1F5F9',
+                          },
+                        }}
+                      />
+                    );
+                  })}
+                </Stack>
+              </Stack>
+
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={1.5}
+                useFlexGap
+                sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' } }}
+              >
+                <Stack spacing={1} sx={{ flex: 1 }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                    자치구 빠른 필터
+                  </Typography>
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                    <Chip
+                      clickable
+                      size="small"
+                      label={
+                        <Box component="span" className="tabular-nums">
+                          전체 {districtBaseReports.length}
+                        </Box>
+                      }
+                      onClick={() => setDistrictFilter('')}
+                      sx={{
+                        fontWeight: 600,
+                        bgcolor: districtFilter === '' ? 'primary.main' : '#F8FAFC',
+                        color: districtFilter === '' ? 'primary.contrastText' : 'text.secondary',
+                        border: '1px solid',
+                        borderColor: districtFilter === '' ? 'primary.main' : 'divider',
+                        '&:hover': {
+                          bgcolor: districtFilter === '' ? 'primary.dark' : '#F1F5F9',
+                        },
+                      }}
+                    />
+                    {visibleDistricts.map((district) => {
+                      const selected = districtFilter === district;
+                      return (
+                        <Chip
+                          key={district}
+                          clickable
+                          size="small"
+                          label={
+                            <Box component="span" className="tabular-nums">
+                              {district} {districtCounts[district]}
+                            </Box>
+                          }
+                          onClick={() => setDistrictFilter(selected ? '' : district)}
+                          sx={{
+                            fontWeight: 600,
+                            bgcolor: selected ? 'primary.light' : '#F8FAFC',
+                            color: selected ? 'primary.dark' : 'text.secondary',
+                            border: '1px solid',
+                            borderColor: selected ? 'primary.main' : 'divider',
+                            '&:hover': {
+                              bgcolor: selected ? 'primary.light' : '#F1F5F9',
+                            },
+                          }}
+                        />
+                      );
+                    })}
+                  </Stack>
+                </Stack>
+
+                <Button
+                  size="small"
+                  variant="text"
+                  color="inherit"
+                  disabled={!hasAnyActiveFilter}
+                  startIcon={<RestartAltOutlinedIcon />}
+                  onClick={handleResetFilters}
+                  sx={{ color: 'text.secondary', flexShrink: 0 }}
+                >
+                  필터 초기화
+                </Button>
+              </Stack>
+            </Stack>
+          </Collapse>
         </CardContent>
       </Card>
+
+      {errorMessage && (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => void loadReports()}>
+              다시 시도
+            </Button>
+          }
+        >
+          {errorMessage}
+        </Alert>
+      )}
 
       <Card>
         {loading ? (
@@ -490,6 +672,20 @@ export function AdminReportsPage() {
             <Typography variant="body2" color="text.secondary">
               제보 목록을 불러오는 중입니다...
             </Typography>
+          </CardContent>
+        ) : errorMessage && reports.length === 0 ? (
+          <CardContent sx={{ py: 6, textAlign: 'center' }}>
+            <Stack spacing={2} sx={{ alignItems: 'center' }}>
+              <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                제보 목록을 불러오지 못했습니다.
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                서버 연결 상태를 확인한 뒤 다시 시도해 주세요.
+              </Typography>
+              <Button variant="outlined" color="primary" onClick={() => void loadReports()}>
+                다시 시도
+              </Button>
+            </Stack>
           </CardContent>
         ) : filteredReports.length === 0 ? (
           <CardContent sx={{ py: 6, textAlign: 'center' }}>
@@ -521,6 +717,7 @@ export function AdminReportsPage() {
                   <ListItemButton
                     component={RouterLink}
                     to={`/admin/reports/${report.id}`}
+                    state={{ orderedIds }}
                     sx={{
                       px: { xs: 2, sm: 3 },
                       py: 2,

@@ -1,6 +1,7 @@
 import {
   REPORT_STATUSES,
   REPORT_TYPES,
+  type ErrorResponse,
   type Report,
   type ReportStatus,
   type ReportType,
@@ -8,11 +9,11 @@ import {
 } from '../../../shared/types';
 
 export { REPORT_STATUSES, REPORT_TYPES };
-export type { Report, ReportStatus, ReportType, UpdateReportStatusBody };
+export type { ErrorResponse, Report, ReportStatus, ReportType, UpdateReportStatusBody };
 
-const REPORTS_STORAGE_KEY = 'bunrion_admin_mock_reports_v1';
 const ADMIN_AUTH_STORAGE_KEY = 'bunrion_admin_demo_auth';
 
+/** API 연결 전 화면 레이아웃 확인용 참고 데이터 상수 */
 export const MOCK_REPORTS: Report[] = [
   {
     id: 8,
@@ -80,66 +81,22 @@ export const MOCK_REPORTS: Report[] = [
   },
 ];
 
-let memoryReports: Report[] | null = null;
-
-function cloneReports(reports: Report[]): Report[] {
-  return reports.map((report) => ({ ...report }));
-}
-
-function isValidReportArray(value: unknown): value is Report[] {
-  if (!Array.isArray(value)) return false;
-  return value.every(
-    (item) =>
-      typeof item === 'object' &&
-      item !== null &&
-      typeof item.id === 'number' &&
-      REPORT_TYPES.includes(item.type) &&
-      typeof item.content === 'string' &&
-      typeof item.address === 'string' &&
-      REPORT_STATUSES.includes(item.status) &&
-      typeof item.createdAt === 'string',
-  );
-}
-
-function loadReportsStore(): Report[] {
-  if (memoryReports !== null) {
-    return memoryReports;
-  }
-
-  if (typeof window !== 'undefined') {
-    try {
-      const saved = window.sessionStorage.getItem(REPORTS_STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (isValidReportArray(parsed)) {
-          memoryReports = cloneReports(parsed);
-          return memoryReports;
-        }
-      }
-    } catch {
-      // sessionStorage 파싱 실패 시 기본 목 데이터로 복구
-    }
-  }
-
-  memoryReports = cloneReports(MOCK_REPORTS);
-  return memoryReports;
-}
-
-function persistReportsStore(reports: Report[]): void {
-  memoryReports = cloneReports(reports);
-  if (typeof window !== 'undefined') {
-    try {
-      window.sessionStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(memoryReports));
-    } catch {
-      // storage 접근 제한 환경에서도 메모리 상태 유지
-    }
-  }
-}
-
 function sortByCreatedAtDesc(reports: Report[]): Report[] {
   return [...reports].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
+}
+
+async function extractApiErrorMessage(res: Response, fallbackMessage: string): Promise<string> {
+  try {
+    const data = (await res.json()) as Partial<ErrorResponse>;
+    if (typeof data?.error === 'string' && data.error.trim().length > 0) {
+      return data.error;
+    }
+  } catch {
+    // 응답 본문이 JSON이 아닐 때 기본 메시지 사용
+  }
+  return fallbackMessage;
 }
 
 export type FetchAdminReportsParams = {
@@ -147,48 +104,67 @@ export type FetchAdminReportsParams = {
   type?: ReportType | '';
 };
 
-/** 추후 GET /api/reports 로 교체 예정 */
 export async function fetchAdminReports(params?: FetchAdminReportsParams): Promise<Report[]> {
-  const store = loadReportsStore();
-  const filtered = store.filter((report) => {
-    if (params?.status && report.status !== params.status) return false;
-    if (params?.type && report.type !== params.type) return false;
-    return true;
-  });
-  return sortByCreatedAtDesc(cloneReports(filtered));
+  const searchParams = new URLSearchParams();
+  if (params?.status) {
+    searchParams.set('status', params.status);
+  }
+  if (params?.type) {
+    searchParams.set('type', params.type);
+  }
+
+  const queryString = searchParams.toString();
+  const url = queryString ? `/api/reports?${queryString}` : '/api/reports';
+
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(
+      await extractApiErrorMessage(res, `제보 목록을 불러오지 못했습니다. (HTTP ${res.status})`),
+    );
+  }
+
+  const data = (await res.json()) as Report[];
+  return sortByCreatedAtDesc(data);
 }
 
-/** 추후 GET /api/reports/:id 로 교체 예정 */
 export async function fetchAdminReportById(id: number): Promise<Report | null> {
   if (!Number.isInteger(id) || id <= 0) {
     return null;
   }
-  const store = loadReportsStore();
-  const found = store.find((report) => report.id === id);
-  return found ? { ...found } : null;
+
+  const res = await fetch(`/api/reports/${id}`);
+  if (res.status === 400 || res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(
+      await extractApiErrorMessage(res, `제보 상세 정보를 불러오지 못했습니다. (HTTP ${res.status})`),
+    );
+  }
+
+  return (await res.json()) as Report;
 }
 
-/** 추후 PATCH /api/reports/:id { status } 로 교체 예정 */
 export async function patchAdminReportStatus(
   id: number,
   body: UpdateReportStatusBody,
 ): Promise<Report | null> {
-  if (!Number.isInteger(id) || id <= 0 || !REPORT_STATUSES.includes(body.status)) {
+  const res = await fetch(`/api/reports/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (res.status === 404) {
     return null;
   }
-  const store = loadReportsStore();
-  const index = store.findIndex((report) => report.id === id);
-  if (index === -1) {
-    return null;
+  if (!res.ok) {
+    throw new Error(
+      await extractApiErrorMessage(res, `처리 상태 변경에 실패했습니다. (HTTP ${res.status})`),
+    );
   }
-  const updated: Report = {
-    ...store[index],
-    status: body.status,
-  };
-  const nextStore = [...store];
-  nextStore[index] = updated;
-  persistReportsStore(nextStore);
-  return { ...updated };
+
+  return (await res.json()) as Report;
 }
 
 export function getAdminDemoSession(): boolean {
