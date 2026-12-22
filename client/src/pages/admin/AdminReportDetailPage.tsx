@@ -17,23 +17,26 @@ import {
   DialogContentText,
   DialogTitle,
   Divider,
+  Skeleton,
   Snackbar,
   Stack,
   Typography,
 } from '@mui/material';
-import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getReport, getReports, updateReportStatus } from '../../api/reports';
 import {
   REPORT_STATUSES,
   REPORT_STATUS_STYLE,
   REPORT_TYPE_STYLE,
   formatReportDateKst,
+  getAdminDemoSession,
   type Report,
   type ReportStatus,
 } from '../../mock/reports';
 
 type DetailLocationState = {
   orderedIds?: unknown;
+  listSearch?: unknown;
 } | null;
 
 function parseOrderedIds(state: unknown): number[] | null {
@@ -42,6 +45,12 @@ function parseOrderedIds(state: unknown): number[] | null {
   if (!Array.isArray(raw)) return null;
   const valid = raw.filter((v): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0);
   return valid.length > 0 ? valid : null;
+}
+
+function parseListSearch(state: unknown): string {
+  if (!state || typeof state !== 'object') return '';
+  const raw = (state as DetailLocationState)?.listSearch;
+  return typeof raw === 'string' && raw.startsWith('?') ? raw : '';
 }
 
 const URGENCY_LABELS: Record<1 | 2 | 3, { label: string; bg: string; color: string }> = {
@@ -56,6 +65,8 @@ export function AdminReportDetailPage() {
   const navigate = useNavigate();
   const parsedId = id && /^\d+$/.test(id) ? Number(id) : NaN;
   const stateOrderedIds = parseOrderedIds(location.state);
+  const listSearch = parseListSearch(location.state);
+  const backToListPath = `/admin/reports${listSearch}`;
 
   const [report, setReport] = useState<Report | null>(null);
   const [orderedIds, setOrderedIds] = useState<number[]>(() => stateOrderedIds ?? []);
@@ -66,8 +77,10 @@ export function AdminReportDetailPage() {
   const [confirmTargetStatus, setConfirmTargetStatus] = useState<ReportStatus | null>(null);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const mountedRef = useRef(true);
+  const isLoggedIn = getAdminDemoSession();
 
   useEffect(() => {
+    if (!isLoggedIn) return;
     if (stateOrderedIds) {
       setOrderedIds(stateOrderedIds);
       return;
@@ -86,7 +99,7 @@ export function AdminReportDetailPage() {
     return () => {
       active = false;
     };
-  }, [location.state]);
+  }, [isLoggedIn, location.state]);
 
   const loadReportDetail = useCallback(async () => {
     setLoading(true);
@@ -111,12 +124,13 @@ export function AdminReportDetailPage() {
   }, [parsedId]);
 
   useEffect(() => {
+    if (!isLoggedIn) return;
     mountedRef.current = true;
     void loadReportDetail();
     return () => {
       mountedRef.current = false;
     };
-  }, [loadReportDetail]);
+  }, [isLoggedIn, loadReportDetail]);
 
   const handleStatusChange = async (nextStatus: ReportStatus) => {
     if (!report || updating) return;
@@ -168,15 +182,79 @@ export function AdminReportDetailPage() {
     void handleStatusChange(target);
   };
 
+  if (!isLoggedIn) {
+    return (
+      <Navigate
+        to="/admin/login"
+        replace
+        state={{ from: `${location.pathname}${location.search}` }}
+      />
+    );
+  }
+
   if (loading) {
     return (
-      <Card>
-        <CardContent sx={{ py: 6, textAlign: 'center' }}>
-          <Typography variant="body2" color="text.secondary">
-            제보 상세 정보를 불러오는 중입니다...
-          </Typography>
-        </CardContent>
-      </Card>
+      <Stack spacing={2.5} aria-label="제보 상세 불러오는 중">
+        <Stack
+          direction="row"
+          spacing={1.5}
+          useFlexGap
+          sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
+        >
+          <Skeleton variant="text" width={132} height={32} />
+          <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center' }}>
+            <Skeleton variant="rounded" width={88} height={32} />
+            <Skeleton variant="text" width={48} height={24} />
+            <Skeleton variant="rounded" width={88} height={32} />
+            <Skeleton variant="text" width={84} height={28} />
+          </Stack>
+        </Stack>
+
+        <Card>
+          <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+            <Stack spacing={3}>
+              <Stack
+                direction="row"
+                spacing={1}
+                useFlexGap
+                sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
+              >
+                <Stack direction="row" spacing={1} useFlexGap>
+                  <Skeleton variant="rounded" width={64} height={24} />
+                  <Skeleton variant="rounded" width={108} height={24} />
+                </Stack>
+                <Skeleton variant="text" width={132} height={20} />
+              </Stack>
+
+              <Box>
+                <Skeleton variant="text" width={260} height={18} sx={{ mb: 1 }} />
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} useFlexGap>
+                  <Skeleton variant="rounded" height={46} sx={{ flex: 1 }} />
+                  <Skeleton variant="rounded" height={46} sx={{ flex: 1 }} />
+                  <Skeleton variant="rounded" height={46} sx={{ flex: 1 }} />
+                </Stack>
+              </Box>
+
+              <Divider />
+
+              <Stack spacing={2}>
+                <Box>
+                  <Skeleton variant="text" width={72} height={18} sx={{ mb: 0.75 }} />
+                  <Skeleton variant="text" width="52%" height={26} />
+                </Box>
+                <Box>
+                  <Skeleton variant="text" width={72} height={18} sx={{ mb: 0.75 }} />
+                  <Skeleton variant="rounded" height={72} />
+                </Box>
+                <Box>
+                  <Skeleton variant="text" width={80} height={18} sx={{ mb: 0.75 }} />
+                  <Skeleton variant="rounded" height={48} />
+                </Box>
+              </Stack>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Stack>
     );
   }
 
@@ -208,7 +286,7 @@ export function AdminReportDetailPage() {
                 </Button>
                 <Button
                   component={RouterLink}
-                  to="/admin/reports"
+                  to={backToListPath}
                   variant="contained"
                   color="primary"
                   startIcon={<ArrowBackIcon />}
@@ -242,7 +320,7 @@ export function AdminReportDetailPage() {
             </Typography>
             <Button
               component={RouterLink}
-              to="/admin/reports"
+              to={backToListPath}
               variant="contained"
               color="primary"
               startIcon={<ArrowBackIcon />}
@@ -265,7 +343,7 @@ export function AdminReportDetailPage() {
 
   const handleMoveToReport = (targetId: number | null) => {
     if (targetId === null) return;
-    navigate(`/admin/reports/${targetId}`, { state: { orderedIds } });
+    navigate(`/admin/reports/${targetId}`, { state: { orderedIds, listSearch } });
   };
 
   return (
@@ -278,7 +356,7 @@ export function AdminReportDetailPage() {
       >
         <Button
           component={RouterLink}
-          to="/admin/reports"
+          to={backToListPath}
           variant="text"
           color="inherit"
           sx={{ color: 'text.secondary', px: 1 }}

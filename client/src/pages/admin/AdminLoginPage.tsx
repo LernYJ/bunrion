@@ -13,22 +13,33 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { getAdminDemoSession, setAdminDemoSession } from '../../mock/reports';
 
 // 백엔드 인증 API 확정 시 상수 검증을 실제 POST /api/admin/login 호출로 1줄 교체 가능
 const DEMO_ADMIN_ID = 'admin@bunrion.kr';
 const DEMO_ADMIN_PW = 'bunrion1234';
 
+function parseRedirectTarget(state: unknown): string {
+  if (!state || typeof state !== 'object') return '/admin/reports';
+  const raw = (state as { from?: unknown }).from;
+  if (typeof raw === 'string' && raw.startsWith('/admin/reports')) {
+    return raw;
+  }
+  return '/admin/reports';
+}
+
 export function AdminLoginPage() {
+  const location = useLocation();
   const navigate = useNavigate();
+  const redirectTarget = parseRedirectTarget(location.state);
   const [adminId, setAdminId] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const isAlreadyLoggedIn = getAdminDemoSession();
 
   if (isAlreadyLoggedIn) {
-    return <Navigate to="/admin/reports" replace />;
+    return <Navigate to={redirectTarget} replace />;
   }
 
   const handleDemoFill = () => {
@@ -52,7 +63,7 @@ export function AdminLoginPage() {
     }
 
     setAdminDemoSession(true);
-    navigate('/admin/reports');
+    navigate(redirectTarget, { replace: true });
   };
 
   return (
