@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
@@ -30,6 +29,7 @@ import {
   REPORT_TYPE_STYLE,
   formatReportDateKst,
   getAdminDemoSession,
+  isSuppressAdminReturnPath,
   type Report,
   type ReportStatus,
 } from '../../mock/reports';
@@ -183,13 +183,10 @@ export function AdminReportDetailPage() {
   };
 
   if (!isLoggedIn) {
-    return (
-      <Navigate
-        to="/admin/login"
-        replace
-        state={{ from: `${location.pathname}${location.search}` }}
-      />
-    );
+    const redirectState = isSuppressAdminReturnPath()
+      ? undefined
+      : { from: `${location.pathname}${location.search}` };
+    return <Navigate to="/admin/login" replace state={redirectState} />;
   }
 
   if (loading) {
@@ -535,11 +532,11 @@ export function AdminReportDetailPage() {
                 </Box>
               </Box>
 
-              <Box>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', mb: 0.75 }}>
-                  긴급도 분류
-                </Typography>
-                {report.urgency ? (
+              {report.urgency && (
+                <Box>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', mb: 0.75 }}>
+                    긴급도 분류
+                  </Typography>
                   <Chip
                     label={URGENCY_LABELS[report.urgency].label}
                     size="small"
@@ -549,26 +546,8 @@ export function AdminReportDetailPage() {
                       color: URGENCY_LABELS[report.urgency].color,
                     }}
                   />
-                ) : (
-                  <Box
-                    sx={{
-                      px: 2,
-                      py: 1.5,
-                      borderRadius: 2,
-                      border: '1px dashed #CBD5E1',
-                      bgcolor: '#F8FAFC',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1,
-                    }}
-                  >
-                    <AutoAwesomeOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                    <Typography variant="body2" color="text.secondary">
-                      긴급도(urgency) · 추후 Azure AI 자동 분류 연동 예정
-                    </Typography>
-                  </Box>
-                )}
-              </Box>
+                </Box>
+              )}
             </Stack>
           </Stack>
         </CardContent>

@@ -41,6 +41,7 @@ import {
   extractReportDistrict,
   formatReportDateKst,
   getAdminDemoSession,
+  isSuppressAdminReturnPath,
   type Report,
   type ReportDistrict,
   type ReportStatus,
@@ -146,10 +147,6 @@ export function AdminReportsPage() {
   const [showDetailFilters, setShowDetailFilters] = useState(false);
   const mountedRef = useRef(true);
   const isLoggedIn = getAdminDemoSession();
-
-  useEffect(() => {
-    setSearchQuery((prev) => (prev === urlQuery ? prev : urlQuery));
-  }, [urlQuery]);
 
   const updateParam = useCallback(
     (key: 'status' | 'type' | 'district' | 'sort' | 'q', value: string) => {
@@ -298,13 +295,10 @@ export function AdminReportsPage() {
   };
 
   if (!isLoggedIn) {
-    return (
-      <Navigate
-        to="/admin/login"
-        replace
-        state={{ from: `${location.pathname}${location.search}` }}
-      />
-    );
+    const redirectState = isSuppressAdminReturnPath()
+      ? undefined
+      : { from: `${location.pathname}${location.search}` };
+    return <Navigate to="/admin/login" replace state={redirectState} />;
   }
 
   const showInitialCardSkeleton = loading && reports.length === 0;

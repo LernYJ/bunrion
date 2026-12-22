@@ -89,12 +89,24 @@ export function getAdminDemoSession(): boolean {
   }
 }
 
+let suppressNextAdminReturnPath = false;
+
+export function isSuppressAdminReturnPath(): boolean {
+  return suppressNextAdminReturnPath;
+}
+
+export function resetSuppressAdminReturnPath(): void {
+  suppressNextAdminReturnPath = false;
+}
+
 export function setAdminDemoSession(loggedIn: boolean): void {
   if (typeof window === 'undefined') return;
   try {
     if (loggedIn) {
+      suppressNextAdminReturnPath = false;
       window.sessionStorage.setItem(ADMIN_AUTH_STORAGE_KEY, 'true');
     } else {
+      suppressNextAdminReturnPath = true;
       window.sessionStorage.removeItem(ADMIN_AUTH_STORAGE_KEY);
     }
     window.dispatchEvent(new Event(ADMIN_AUTH_CHANGE_EVENT));

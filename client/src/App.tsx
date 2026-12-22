@@ -89,7 +89,7 @@ export function App() {
   const handleAdminLogout = () => {
     setAdminDemoSession(false);
     closeMobileDrawer();
-    navigate('/admin/login');
+    navigate('/admin/login', { replace: true });
   };
 
   return (
@@ -119,7 +119,7 @@ export function App() {
               direction="row"
               spacing={1}
               useFlexGap
-              sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center' }}
+              sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center' }}
             >
               <WasteTypeMenu />
 
@@ -187,7 +187,7 @@ export function App() {
               color="inherit"
               aria-label="메뉴 열기"
               onClick={() => setMobileDrawerOpen(true)}
-              sx={{ display: { xs: 'flex', sm: 'none' }, color: 'text.primary' }}
+              sx={{ display: { xs: 'flex', md: 'none' }, color: 'text.primary' }}
             >
               <MenuOutlinedIcon />
             </IconButton>
@@ -200,7 +200,7 @@ export function App() {
         open={mobileDrawerOpen}
         onClose={closeMobileDrawer}
         sx={{
-          display: { xs: 'block', sm: 'none' },
+          display: { xs: 'block', md: 'none' },
           '& .MuiDrawer-paper': { width: 260 },
         }}
       >
