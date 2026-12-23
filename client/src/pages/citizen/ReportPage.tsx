@@ -16,7 +16,8 @@ import {
 import { useState, type FormEvent } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { REPORT_TYPES, type Report, type ReportType } from '../../../../shared/types';
-import { createReport, errorMessage } from './mock';
+import { createReport } from '../../api/reports';
+import { errorMessage } from './apiHelpers';
 import { ReportPhotoField } from './ReportPhotoField'; // [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제
 
 export function ReportPage() {

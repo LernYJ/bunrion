@@ -15,8 +15,9 @@ import {
 import { useEffect, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import type { Item } from '../../../../shared/types';
+import { getItem } from '../../api/items';
+import { errorMessage, parseId } from './apiHelpers';
 import { CategoryChip, CommonMistakeChip } from './citizenUi';
-import { errorMessage, getItem } from './mock';
 
 export function ItemDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -27,9 +28,17 @@ export function ItemDetailPage() {
     let ignore = false;
     setItem(null);
     setError(null);
-    getItem(id)
+    const itemId = parseId(id);
+    if (itemId === null) {
+      setError('유효하지 않은 품목 ID입니다.');
+      return;
+    }
+    getItem(itemId)
       .then((result) => {
-        if (!ignore) setItem(result);
+        if (ignore) return;
+        // 없는 품목이면 에러가 아니라 null이 온다
+        if (result === null) setError('품목을 찾을 수 없습니다.');
+        else setItem(result);
       })
       .catch((err: unknown) => {
         if (!ignore) setError(errorMessage(err));
