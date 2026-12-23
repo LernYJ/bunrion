@@ -1,3 +1,4 @@
+import path from 'node:path';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import {
@@ -8,6 +9,7 @@ import {
 } from '../../shared/types';
 import { itemsRouter } from './routes/items';
 import { reportsRouter } from './routes/reports';
+import { serveClient } from './serveClient';
 
 export const SHARED_REPORT_SCHEMA_META: {
   reportTypes: readonly ReportType[];
@@ -31,6 +33,9 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/items', itemsRouter);
 app.use('/api/reports', reportsRouter);
+
+// 배포할 때 server 옆 public 폴더에 넣어 둔 화면 파일을 함께 보여 준다 (반드시 API 라우터 뒤)
+serveClient(app, path.resolve(process.cwd(), 'public'));
 
 // 에러 처리 미들웨어 (반드시 모든 라우터 뒤, 인자 4개)
 // 깨진 JSON 요청은 express.json()이 에러를 내는데, 그대로 두면 HTML 에러 페이지가 나간다
