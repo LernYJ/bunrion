@@ -17,6 +17,21 @@ export type ReportType = '무단투기' | '오배출' | '수거누락' | '기타
 /** 신고 처리 상태 */
 export type ReportStatus = '접수' | '처리중' | '완료';
 
+/** 제보 사진 메타 출처 */
+export type ReportPhotoSource = 'camera' | 'exif' | 'manual';
+
+/** 제보 첨부 사진 (최대 3장) */
+export type ReportPhoto = {
+  dataUrl: string;
+  fileName?: string;
+  takenAt: string;
+  lat?: number;
+  lng?: number;
+  address?: string;
+  source: ReportPhotoSource;
+  watermarked?: boolean;
+};
+
 /** 신고 한 건 */
 export type Report = {
   id: number; // 신고 고유 번호 (서버가 자동 부여)
@@ -25,6 +40,10 @@ export type Report = {
   address: string; // 신고 위치 주소
   status: ReportStatus; // 처리 상태 (새 신고는 '접수'로 시작)
   createdAt: string; // 신고 시각, ISO 8601 형식 (예: "2026-12-19T12:00:00.000Z")
+  updatedAt?: string; // 마지막 상태 변경 시각 (ISO 8601)
+  lat?: number; // 위도 (선택)
+  lng?: number; // 경도 (선택)
+  photos?: ReportPhoto[]; // 첨부 사진 목록 (선택, 최대 3장)
   urgency?: 1 | 2 | 3; // 긴급도 (1 낮음 ~ 3 높음) — 지금은 비워 두고, 나중에 Azure AI가 채울 자리
 };
 
@@ -39,6 +58,9 @@ export type CreateReportBody = {
   type: ReportType; // 신고 종류
   content: string; // 신고 내용
   address: string; // 신고 위치 주소
+  lat?: number; // 위도 (선택)
+  lng?: number; // 경도 (선택)
+  photos?: ReportPhoto[]; // 첨부 사진 목록 (선택, 최대 3장)
 };
 
 /** PATCH /api/reports/:id 요청 body */

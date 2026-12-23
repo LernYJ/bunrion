@@ -17,6 +17,21 @@ const INVALID_ID = '유효하지 않은 신고 ID입니다.';
 const NOT_FOUND = '신고를 찾을 수 없습니다.';
 const INVALID_STATUS = "status 값은 '접수', '처리중', '완료' 중 하나여야 합니다.";
 
+const reportPhotoSchema = z.object({
+  dataUrl: z
+    .string({ error: '사진 데이터 형식이 올바르지 않습니다.' })
+    .startsWith('data:image/', { error: '이미지 데이터(data:image/)만 첨부할 수 있습니다.' }),
+  fileName: z.string().optional(),
+  takenAt: z
+    .string({ error: '사진 촬영 시각을 입력해 주세요.' })
+    .min(1, { error: '사진 촬영 시각을 입력해 주세요.' }),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  address: z.string().optional(),
+  source: z.enum(['camera', 'exif', 'manual'], { error: '사진 출처 값이 올바르지 않습니다.' }),
+  watermarked: z.boolean().optional(),
+});
+
 // ---- 입력 검사 규칙 (zod) ----
 // z.object는 정의하지 않은 필드(예: urgency)를 자동으로 버린다 → "urgency는 무시" 규칙이 저절로 지켜짐
 const createReportSchema = z.object({
@@ -31,6 +46,12 @@ const createReportSchema = z.object({
     .string({ error: '주소를 입력해 주세요.' })
     .trim()
     .min(1, { error: '주소를 입력해 주세요.' }),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  photos: z
+    .array(reportPhotoSchema)
+    .max(3, { error: '사진은 최대 3장까지 첨부할 수 있습니다.' })
+    .optional(),
 });
 
 const updateStatusSchema = z.object({

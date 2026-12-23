@@ -114,3 +114,82 @@ describe('GET·PATCH /api/reports/:id 오류', () => {
     expect((await request(app).patch('/api/reports/1').send({ status: '끝남' })).status).toBe(400);
   });
 });
+
+// ---- 격리 실험 확장: 좌표·사진·updatedAt ----
+
+describe('하위 호환 확장: lat/lng, photos, updatedAt', () => {
+  const samplePhoto = {
+    dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    fileName: 'trash.png',
+    takenAt: '2026-12-23T01:00:00.000Z',
+    lat: 36.3504,
+    lng: 127.3845,
+    address: '대전 서구 둔산동 1001',
+    source: 'camera' as const,
+    watermarked: true,
+  };
+
+  it('lat/lng와 photos를 함께 보내면 저장되어 반환된다', async () => {
+    const res = await request(app)
+      .post('/api/reports')
+      .send({
+        ...valid,
+        lat: 36.3504,
+        lng: 127.3845,
+        photos: [samplePhoto],
+        urgency: 2,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.lat).toBe(36.3504);
+    expect(res.body.lng).toBe(127.3845);
+    expect(res.body.photos).toHaveLength(1);
+    expect(res.body.photos[0]).toMatchObject(samplePhoto);
+    expect(res.body).not.toHaveProperty('urgency');
+  });
+
+  it('lat/lng 중 하나만 있거나 photos가 빈 배열이면 불필요한 키를 저장하지 않는다', async () => {
+    const res = await request(app)
+      .post('/api/reports')
+      .send({ ...valid, lat: 36.35, photos: [] });
+
+    expect(res.status).toBe(201);
+    expect(res.body).not.toHaveProperty('lat');
+    expect(res.body).not.toHaveProperty('lng');
+    expect(res.body).not.toHaveProperty('photos');
+  });
+
+  it('잘못된 dataUrl은 400으로 거부한다', async () => {
+    const res = await request(app)
+      .post('/api/reports')
+      .send({
+        ...valid,
+        photos: [{ ...samplePhoto, dataUrl: 'https://example.com/evil.png' }],
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBeTypeOf('string');
+  });
+
+  it('photos가 4장 이상이면 400으로 거부한다', async () => {
+    const res = await request(app)
+      .post('/api/reports')
+      .send({
+        ...valid,
+        photos: [samplePhoto, samplePhoto, samplePhoto, samplePhoto],
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBeTypeOf('string');
+  });
+
+  it('PATCH로 상태를 변경하면 updatedAt ISO 시각이 기록된다', async () => {
+    const created = await request(app).post('/api/reports').send(valid);
+    expect(created.body).not.toHaveProperty('updatedAt');
+
+    const updated = await request(app).patch('/api/reports/1').send({ status: '처리중' });
+    expect(updated.status).toBe(200);
+    expect(typeof updated.body.updatedAt).toBe('string');
+    expect(Number.isNaN(Date.parse(updated.body.updatedAt))).toBe(false);
+  });
+});

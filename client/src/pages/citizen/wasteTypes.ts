@@ -28,6 +28,10 @@ const CATEGORY_TO_WASTE_TYPE: Record<string, WasteType> = {
   '기타 자원': '재활용폐기물',
   음식물: '음식물류폐기물',
   '전지·조명': '생활계 유해폐기물',
+  대형폐기물: '대형폐기물',
+  '공사장 생활폐기물': '공사장 생활폐기물',
+  '생활계 유해폐기물': '생활계 유해폐기물',
+  기타: '기타',
 };
 
 export function wasteTypeOf(category: string): WasteType {

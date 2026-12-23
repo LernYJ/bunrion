@@ -5,6 +5,8 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import FilterListOutlinedIcon from '@mui/icons-material/FilterListOutlined';
 import InboxOutlinedIcon from '@mui/icons-material/InboxOutlined';
+import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import RestartAltOutlinedIcon from '@mui/icons-material/RestartAltOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
@@ -846,6 +848,12 @@ export function AdminReportsPage() {
             {filteredReports.map((report, index) => {
               const statusStyle = REPORT_STATUS_STYLE[report.status];
               const typeStyle = REPORT_TYPE_STYLE[report.type];
+              const photoCount = report.photos?.length ?? 0;
+              const hasCoords =
+                typeof report.lat === 'number' &&
+                Number.isFinite(report.lat) &&
+                typeof report.lng === 'number' &&
+                Number.isFinite(report.lng);
               return (
                 <Box key={report.id}>
                   {index > 0 && <Divider />}
@@ -901,6 +909,39 @@ export function AdminReportsPage() {
                         >
                           {report.address}
                         </Typography>
+                        {photoCount > 0 && (
+                          <Chip
+                            icon={<PhotoLibraryOutlinedIcon sx={{ fontSize: 13 }} />}
+                            label={`사진 ${photoCount}장`}
+                            size="small"
+                            className="tabular-nums"
+                            sx={{
+                              height: 22,
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              bgcolor: '#F8FAFC',
+                              color: '#334155',
+                              border: '1px solid #CBD5E1',
+                              '& .MuiChip-icon': { color: '#475569', ml: 0.6 },
+                            }}
+                          />
+                        )}
+                        {hasCoords && (
+                          <Chip
+                            icon={<PlaceOutlinedIcon sx={{ fontSize: 13 }} />}
+                            label="위치 핀"
+                            size="small"
+                            sx={{
+                              height: 22,
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              bgcolor: '#ECFDF5',
+                              color: '#047857',
+                              border: '1px solid #A7F3D0',
+                              '& .MuiChip-icon': { color: '#059669', ml: 0.6 },
+                            }}
+                          />
+                        )}
                       </Stack>
 
                       <Typography
