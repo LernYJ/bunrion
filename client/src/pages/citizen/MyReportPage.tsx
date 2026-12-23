@@ -18,8 +18,9 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { REPORT_STATUSES, type Report } from '../../../../shared/types';
+import { getReport } from '../../api/reports';
+import { errorMessage, parseId } from './apiHelpers';
 import { StatusChip } from './citizenUi';
-import { errorMessage, getReport } from './mock';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
@@ -37,12 +38,21 @@ export function MyReportPage() {
 
   const lookup = useCallback((id: string) => {
     let ignore = false;
-    setLoading(true);
     setError(null);
     setReport(null);
-    getReport(id)
+    const reportId = parseId(id);
+    if (reportId === null) {
+      setLoading(false);
+      setError('유효하지 않은 신고 ID입니다.');
+      return;
+    }
+    setLoading(true);
+    getReport(reportId)
       .then((result) => {
-        if (!ignore) setReport(result);
+        if (ignore) return;
+        // 없는 번호면 에러가 아니라 null이 온다
+        if (result === null) setError('신고를 찾을 수 없습니다.');
+        else setReport(result);
       })
       .catch((err: unknown) => {
         if (!ignore) setError(errorMessage(err));

@@ -21,8 +21,9 @@ import {
 import { useEffect, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import type { Item } from '../../../../shared/types';
+import { getItems } from '../../api/items';
+import { errorMessage } from './apiHelpers';
 import { CategoryChip, CommonMistakeChip } from './citizenUi';
-import { errorMessage, getItems } from './mock';
 import { WasteTypeIcon, wasteTypeColors } from './WasteTypeIcon';
 import { WASTE_TYPES, parseWasteType, wasteTypeOf, type WasteType } from './wasteTypes';
 
