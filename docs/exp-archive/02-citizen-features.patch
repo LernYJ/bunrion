@@ -1,0 +1,4021 @@
+diff --git a/client/src/pages/citizen/HomePage.tsx b/client/src/pages/citizen/HomePage.tsx
+index 4bdd5d4..0ca6981 100644
+--- a/client/src/pages/citizen/HomePage.tsx
++++ b/client/src/pages/citizen/HomePage.tsx
+@@ -1,14 +1,20 @@
+ // 화면 1 · 홈·검색 (/)
+-// 배치: 검색창 → 폐기물 분류 칸 → 품목 수 → '자주 틀려요' 품목 → 나머지 품목
+-// 폐기물 분류 칸(또는 헤더 '품목 검색' 메뉴)에서 분류를 고르면 /?type=분류 로 바뀌고 그 분류의 품목만 보여 준다.
++// 배치: 홈 히어로(검색 + 추천 검색어) → 서비스 투트랙 바로가기(기본 홈) → 폐기물 분류 7타일(건수) → 품목 목록
+ 
++import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
++import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
+ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
++import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
++import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
+ import SearchIcon from '@mui/icons-material/Search';
+ import {
+   Alert,
+   Box,
+   Card,
++  CardActionArea,
+   CardContent,
++  Chip,
++  IconButton,
+   InputAdornment,
+   List,
+   ListItemButton,
+@@ -18,25 +24,46 @@ import {
+   TextField,
+   Typography,
+ } from '@mui/material';
+-import { useEffect, useState } from 'react';
++import { useEffect, useMemo, useState } from 'react';
+ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+ import type { Item } from '../../../../shared/types';
+ import { CategoryChip, CommonMistakeChip } from './citizenUi';
++import { getDisposalSummary } from './disposalGuide';
+ import { errorMessage, getItems } from './mock';
++import { readMyReportIds } from './myReportStorage';
+ import { WasteTypeIcon, wasteTypeColors } from './WasteTypeIcon';
+ import { WASTE_TYPES, parseWasteType, wasteTypeOf, type WasteType } from './wasteTypes';
+ 
++const RECOMMENDED_KEYWORDS = [
++  '아이스팩',
++  '폐의약품',
++  '달걀껍데기',
++  '투명 페트병',
++  '그릇',
++  '이불',
++] as const;
++
+ export function HomePage() {
+   const [query, setQuery] = useState('');
+   const [items, setItems] = useState<Item[]>([]);
++  const [allItems, setAllItems] = useState<Item[]>([]);
+   const [loading, setLoading] = useState(true);
+   const [error, setError] = useState<string | null>(null);
++  const [savedCount, setSavedCount] = useState(() => readMyReportIds().length);
+   const [searchParams, setSearchParams] = useSearchParams();
+   const wasteType = parseWasteType(searchParams.get('type'));
+ 
+   // 앞뒤 공백만 바뀐 입력은 같은 검색으로 보고 다시 요청하지 않는다.
+   const q = query.trim();
+ 
++  // 보관함 건수 동기화 (탭 복귀 시 갱신)
++  useEffect(() => {
++    const syncCount = () => setSavedCount(readMyReportIds().length);
++    syncCount();
++    window.addEventListener('focus', syncCount);
++    return () => window.removeEventListener('focus', syncCount);
++  }, []);
++
+   // 입력이 멈추고 250ms 뒤에 검색(검색어가 비면 기다리지 않고 바로). 늦게 도착한 이전 응답은 버린다.
+   useEffect(() => {
+     let ignore = false;
+@@ -46,6 +73,9 @@ export function HomePage() {
+         .then((result) => {
+           if (ignore) return;
+           setItems(result);
++          if (q === '') {
++            setAllItems(result);
++          }
+           setError(null);
+         })
+         .catch((err: unknown) => {
+@@ -61,43 +91,173 @@ export function HomePage() {
+     };
+   }, [q]);
+ 
++  const typeCounts = useMemo(() => {
++    const counts = Object.fromEntries(WASTE_TYPES.map((type) => [type, 0])) as Record<WasteType, number>;
++    for (const item of allItems) {
++      const type = wasteTypeOf(item.category);
++      counts[type] = (counts[type] ?? 0) + 1;
++    }
++    return counts;
++  }, [allItems]);
++
+   const shown = wasteType ? items.filter((item) => wasteTypeOf(item.category) === wasteType) : items;
+   // '자주 틀려요' 품목을 위에, 나머지 품목을 그 아래에 둔다.
+   const mistakes = shown.filter((item) => item.isCommonMistake);
+   const others = shown.filter((item) => !item.isCommonMistake);
+   const countLabel = q ? `'${q}' 검색 결과` : wasteType ?? '전체 품목';
++  const showQuickLinks = !q && !wasteType;
+ 
+   return (
+     <Stack spacing={3}>
+-      <Box>
+-        <Typography variant="h1" gutterBottom>
+-          어떻게 버려야 할까요?
+-        </Typography>
+-        <Typography color="text.secondary">
+-          헷갈리는 품목 이름을 검색하면 대전시 기준으로 버리는 방법을 알려 드려요.
+-        </Typography>
+-      </Box>
+-
+-      <TextField
+-        label="품목 검색"
+-        value={query}
+-        onChange={(e) => setQuery(e.target.value)}
+-        placeholder="예: 페트병, 아이스팩"
+-        fullWidth
+-        slotProps={{
+-          input: {
+-            startAdornment: (
+-              <InputAdornment position="start">
+-                <SearchIcon />
+-              </InputAdornment>
+-            ),
+-          },
++      {/* ① 상단 컴팩트 홈 히어로 카드 */}
++      <Card
++        component="section"
++        sx={{
++          bgcolor: 'background.paper',
++          border: '1px solid',
++          borderColor: 'divider',
+         }}
+-        sx={{ '& .MuiInputBase-root': { bgcolor: 'background.paper' } }}
+-      />
++      >
++        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
++          <Stack spacing={2}>
++            <Box>
++              <Chip
++                label="대전광역시 기준 · 분리배출 & 생활민원 길잡이"
++                size="small"
++                sx={{
++                  mb: 1.25,
++                  bgcolor: 'primary.light',
++                  color: 'primary.dark',
++                  fontWeight: 700,
++                  height: 'auto',
++                  py: 0.35,
++                  '& .MuiChip-label': {
++                    whiteSpace: 'normal',
++                  },
++                }}
++              />
++              <Typography variant="h1" gutterBottom sx={{ mb: 0.75 }}>
++                어떻게 버려야 할까요?
++              </Typography>
++              <Typography color="text.secondary" variant="body2" sx={{ lineHeight: 1.6 }}>
++                헷갈리는 품목은 검색해서 버리는 방법을 확인하고, 동네 쓰레기 불편은 사진과 위치로 바로 제보해 보세요.
++              </Typography>
++            </Box>
++
++            <TextField
++              label="품목 검색"
++              value={query}
++              onChange={(e) => setQuery(e.target.value)}
++              placeholder="예: 페트병, 아이스팩, 폐의약품"
++              fullWidth
++              slotProps={{
++                input: {
++                  startAdornment: (
++                    <InputAdornment position="start">
++                      <SearchIcon sx={{ color: 'primary.main' }} />
++                    </InputAdornment>
++                  ),
++                  endAdornment: query ? (
++                    <InputAdornment position="end">
++                      <IconButton
++                        aria-label="검색어 지우기"
++                        size="small"
++                        onClick={() => setQuery('')}
++                        edge="end"
++                      >
++                        <CloseRoundedIcon fontSize="small" />
++                      </IconButton>
++                    </InputAdornment>
++                  ) : undefined,
++                },
++              }}
++              sx={{ '& .MuiInputBase-root': { bgcolor: 'background.paper' } }}
++            />
++
++            <Stack
++              direction="row"
++              spacing={0.75}
++              useFlexGap
++              sx={{ flexWrap: 'wrap', alignItems: 'center' }}
++            >
++              <Typography
++                variant="caption"
++                color="text.secondary"
++                sx={{ fontWeight: 600, mr: 0.25 }}
++              >
++                많이 찾는 검색어
++              </Typography>
++              {RECOMMENDED_KEYWORDS.map((keyword) => {
++                const active = q === keyword;
++                return (
++                  <Chip
++                    key={keyword}
++                    label={keyword}
++                    size="small"
++                    clickable
++                    onClick={() => setQuery(active ? '' : keyword)}
++                    variant={active ? 'filled' : 'outlined'}
++                    sx={
++                      active
++                        ? {
++                            bgcolor: 'primary.light',
++                            color: 'primary.dark',
++                            fontWeight: 700,
++                            border: '1px solid',
++                            borderColor: 'primary.main',
++                          }
++                        : {
++                            bgcolor: 'background.paper',
++                            borderColor: 'divider',
++                            color: 'text.secondary',
++                            '&:hover': {
++                              borderColor: 'primary.main',
++                              color: 'primary.dark',
++                              bgcolor: 'primary.light',
++                            },
++                          }
++                    }
++                  />
++                );
++              })}
++            </Stack>
++          </Stack>
++        </CardContent>
++      </Card>
++
++      {/* ② 서비스 투트랙 바로가기 2열 카드 (기본 홈 상태에서만 노출) */}
++      {showQuickLinks && (
++        <Box
++          component="section"
++          aria-label="빠른 서비스 이동"
++          sx={{
++            display: 'grid',
++            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
++            gap: 1.5,
++          }}
++        >
++          <QuickActionCard
++            to="/report"
++            icon={<CampaignOutlinedIcon sx={{ fontSize: 22 }} />}
++            title="동네 쓰레기 불편 제보하기"
++            description="무단투기·오배출·수거누락 현장을 사진과 위치 핀으로 구청에 바로 알려요."
++            cta="제보하기"
++          />
++          <QuickActionCard
++            to="/my-report"
++            icon={<FactCheckOutlinedIcon sx={{ fontSize: 22 }} />}
++            title="내 제보 처리 현황"
++            badge={savedCount > 0 ? `내 보관함 ${savedCount}건` : undefined}
++            description="접수한 제보가 지금 어디까지 처리됐는지 번호 입력 없이 바로 확인해요."
++            cta="현황 확인하기"
++          />
++        </Box>
++      )}
+ 
++      {/* ③ 폐기물 분류 7개 타일 (건수 배지 포함) */}
+       <WasteTypeTiles
+         selected={wasteType}
++        counts={allItems.length > 0 ? typeCounts : undefined}
+         onSelect={(type) => setSearchParams(type === wasteType ? {} : { type })}
+       />
+ 
+@@ -145,6 +305,101 @@ export function HomePage() {
+   );
+ }
+ 
++type QuickActionCardProps = {
++  to: string;
++  icon: React.ReactNode;
++  title: string;
++  badge?: string;
++  description: string;
++  cta: string;
++};
++
++function QuickActionCard({ to, icon, title, badge, description, cta }: QuickActionCardProps) {
++  return (
++    <Card
++      sx={{
++        bgcolor: 'background.paper',
++        border: '1px solid',
++        borderColor: 'divider',
++        transition: 'border-color 0.15s',
++        '&:hover': {
++          borderColor: 'primary.main',
++        },
++      }}
++    >
++      <CardActionArea
++        component={RouterLink}
++        to={to}
++        sx={{ height: '100%', display: 'flex', alignItems: 'stretch' }}
++      >
++        <CardContent
++          sx={{
++            p: { xs: 2, sm: 2.5 },
++            width: '100%',
++            display: 'flex',
++            flexDirection: 'column',
++            gap: 1.25,
++          }}
++        >
++          <Stack direction="row" spacing={1.25} sx={{ alignItems: 'flex-start' }}>
++            <Box
++              sx={{
++                width: 40,
++                height: 40,
++                borderRadius: 2,
++                bgcolor: 'primary.light',
++                color: 'primary.dark',
++                display: 'flex',
++                alignItems: 'center',
++                justifyContent: 'center',
++                flexShrink: 0,
++              }}
++            >
++              {icon}
++            </Box>
++            <Stack
++              direction="row"
++              spacing={0.75}
++              useFlexGap
++              sx={{ flexWrap: 'wrap', alignItems: 'center', flex: 1, minWidth: 0, pt: 0.25 }}
++            >
++              <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.35 }}>
++                {title}
++              </Typography>
++              {badge && (
++                <Chip
++                  label={badge}
++                  size="small"
++                  sx={{
++                    height: 22,
++                    bgcolor: 'primary.light',
++                    color: 'primary.dark',
++                    fontWeight: 700,
++                    fontSize: '0.72rem',
++                  }}
++                />
++              )}
++            </Stack>
++          </Stack>
++
++          <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
++            {description}
++          </Typography>
++
++          <Stack
++            direction="row"
++            spacing={0.5}
++            sx={{ alignItems: 'center', color: 'primary.dark', fontWeight: 700, fontSize: '0.875rem' }}
++          >
++            <span>{cta}</span>
++            <ArrowForwardRoundedIcon sx={{ fontSize: 16 }} />
++          </Stack>
++        </CardContent>
++      </CardActionArea>
++    </Card>
++  );
++}
++
+ type ItemSectionProps = {
+   title?: string;
+   description?: string;
+@@ -184,7 +439,11 @@ function ItemSection({ title, description, items, highlight = false }: ItemSecti
+             >
+               <ListItemText
+                 primary={item.name}
+-                slotProps={{ primary: { sx: { fontWeight: 600 } } }}
++                secondary={getDisposalSummary(item).shortHint}
++                slotProps={{
++                  primary: { sx: { fontWeight: 600 } },
++                  secondary: { sx: { color: 'text.secondary', fontSize: '0.8125rem', mt: 0.25 } },
++                }}
+               />
+               <Stack
+                 direction="row"
+@@ -206,11 +465,12 @@ function ItemSection({ title, description, items, highlight = false }: ItemSecti
+ 
+ type WasteTypeTilesProps = {
+   selected: WasteType | null;
++  counts?: Record<WasteType, number>;
+   onSelect: (type: WasteType) => void;
+ };
+ 
+ /** 폐기물 분류 칸 7개. 같은 칸을 다시 누르면 선택이 풀린다. */
+-function WasteTypeTiles({ selected, onSelect }: WasteTypeTilesProps) {
++function WasteTypeTiles({ selected, counts, onSelect }: WasteTypeTilesProps) {
+   return (
+     <Box component="section">
+       <Typography variant="h2" component="h2" sx={{ mb: 1.5 }}>
+@@ -219,13 +479,18 @@ function WasteTypeTiles({ selected, onSelect }: WasteTypeTilesProps) {
+       <Box
+         sx={{
+           display: 'grid',
+-          gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))', md: 'repeat(7, minmax(0, 1fr))' },
++          gridTemplateColumns: {
++            xs: 'repeat(3, minmax(0, 1fr))',
++            sm: 'repeat(4, minmax(0, 1fr))',
++            md: 'repeat(7, minmax(0, 1fr))',
++          },
+           gap: 1,
+         }}
+       >
+         {WASTE_TYPES.map((type) => {
+           const active = selected === type;
+           const { bg, color } = wasteTypeColors(type);
++          const count = counts?.[type];
+           return (
+             <Box
+               key={type}
+@@ -239,9 +504,10 @@ function WasteTypeTiles({ selected, onSelect }: WasteTypeTilesProps) {
+                 display: 'flex',
+                 flexDirection: 'column',
+                 alignItems: 'center',
+-                gap: 1,
++                gap: 0.75,
++                minWidth: 0,
+                 px: 0.5,
+-                py: 1.75,
++                py: 1.5,
+                 borderRadius: '16px',
+                 border: '2px solid',
+                 borderColor: active ? color : 'divider',
+@@ -253,9 +519,31 @@ function WasteTypeTiles({ selected, onSelect }: WasteTypeTilesProps) {
+               }}
+             >
+               <WasteTypeIcon type={type} size={52} />
+-              <Typography variant="body2" sx={{ color: 'inherit', fontWeight: active ? 700 : 600, textAlign: 'center', wordBreak: 'keep-all' }}>
++              <Typography
++                variant="body2"
++                sx={{
++                  color: 'inherit',
++                  fontWeight: active ? 700 : 600,
++                  textAlign: 'center',
++                  wordBreak: 'keep-all',
++                  lineHeight: 1.3,
++                }}
++              >
+                 {type}
+               </Typography>
++              {typeof count === 'number' && (
++                <Typography
++                  variant="caption"
++                  sx={{
++                    color: active ? 'inherit' : 'text.secondary',
++                    fontWeight: active ? 700 : 500,
++                    fontVariantNumeric: 'tabular-nums',
++                    lineHeight: 1,
++                  }}
++                >
++                  {count}종
++                </Typography>
++              )}
+             </Box>
+           );
+         })}
+diff --git a/client/src/pages/citizen/ItemDetailPage.tsx b/client/src/pages/citizen/ItemDetailPage.tsx
+index f23ab4a..0d6f468 100644
+--- a/client/src/pages/citizen/ItemDetailPage.tsx
++++ b/client/src/pages/citizen/ItemDetailPage.tsx
+@@ -1,22 +1,49 @@
+ // 화면 2 · 품목 상세 (/items/:id)
+-// 배치: 이름 → 분류 칩 → 버리는 방법(가장 크게) → 주의사항 → '목록으로' (docs/design-guide.md 5장)
++// 배치: 이름·칩 → 1초 결론 배너 → 버리는 방법(4원칙 행동 스텝 + 번호 단계) → 주의할 점(금지 강조 + 구청 차이 바) → 액션 버튼
+ 
+ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
++import CallSplitOutlinedIcon from '@mui/icons-material/CallSplitOutlined';
++import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
++import CleaningServicesOutlinedIcon from '@mui/icons-material/CleaningServicesOutlined';
++import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
++import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
++import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
++import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
++import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
++import WaterDropOutlinedIcon from '@mui/icons-material/WaterDropOutlined';
+ import {
+   Alert,
+   Box,
+   Button,
+   Card,
+   CardContent,
++  Chip,
+   Skeleton,
+   Stack,
+   Typography,
+ } from '@mui/material';
+-import { useEffect, useState } from 'react';
++import { useEffect, useState, type ReactNode } from 'react';
+ import { Link as RouterLink, useParams } from 'react-router-dom';
+ import type { Item } from '../../../../shared/types';
+ import { CategoryChip, CommonMistakeChip } from './citizenUi';
++import {
++  DISPOSAL_TONE_STYLE,
++  getActionSteps,
++  getDisposalSummary,
++  parseCautionInfo,
++  splitSteps,
++  type ActionStepKey,
++} from './disposalGuide';
+ import { errorMessage, getItem } from './mock';
++import { WasteTypeIcon } from './WasteTypeIcon';
++import { wasteTypeOf } from './wasteTypes';
++
++const STEP_ICON: Record<ActionStepKey, ReactNode> = {
++  empty: <CleaningServicesOutlinedIcon sx={{ fontSize: 18 }} />,
++  rinse: <WaterDropOutlinedIcon sx={{ fontSize: 18 }} />,
++  separate: <CallSplitOutlinedIcon sx={{ fontSize: 18 }} />,
++  dispose: <Inventory2OutlinedIcon sx={{ fontSize: 18 }} />,
++};
+ 
+ export function ItemDetailPage() {
+   const { id = '' } = useParams<{ id: string }>();
+@@ -62,12 +89,20 @@ export function ItemDetailPage() {
+         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+           <Skeleton width="40%" height={44} />
+           <Skeleton width="20%" />
+-          <Skeleton variant="rounded" height={120} sx={{ mt: 3 }} />
++          <Skeleton variant="rounded" height={100} sx={{ mt: 2.5 }} />
++          <Skeleton variant="rounded" height={120} sx={{ mt: 2 }} />
+         </CardContent>
+       </Card>
+     );
+   }
+ 
++  const wasteType = wasteTypeOf(item.category);
++  const summary = getDisposalSummary(item);
++  const toneStyle = DISPOSAL_TONE_STYLE[summary.tone];
++  const actionSteps = getActionSteps(item);
++  const howToSteps = splitSteps(item.howTo);
++  const cautionInfo = parseCautionInfo(item.caution);
++
+   return (
+     <Stack spacing={3}>
+       <Box>
+@@ -80,33 +115,254 @@ export function ItemDetailPage() {
+         </Stack>
+       </Box>
+ 
+-      {/* 버리는 방법: 가장 크게, 연한 초록 바탕 + 왼쪽 에메랄드 강조선 */}
++      {/* ① 1초 결론 배너 */}
++      <Card
++        component="section"
++        aria-label="배출 방법 1초 결론"
++        sx={{
++          bgcolor: toneStyle.bg,
++          border: '1px solid',
++          borderColor: toneStyle.border,
++          borderLeft: '5px solid',
++          borderLeftColor: toneStyle.border,
++        }}
++      >
++        <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
++          <Stack
++            direction={{ xs: 'column', sm: 'row' }}
++            spacing={2}
++            sx={{ alignItems: { xs: 'flex-start', sm: 'center' } }}
++          >
++            <Box
++              sx={{
++                flexShrink: 0,
++                display: 'flex',
++                alignItems: 'center',
++                justifyContent: 'center',
++              }}
++            >
++              <WasteTypeIcon type={wasteType} size={56} />
++            </Box>
++            <Box sx={{ flex: 1, minWidth: 0 }}>
++              <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap', mb: 0.75 }}>
++                <Chip
++                  label={wasteType}
++                  size="small"
++                  sx={{
++                    height: 22,
++                    bgcolor: 'background.paper',
++                    color: toneStyle.color,
++                    border: '1px solid',
++                    borderColor: toneStyle.border,
++                    fontWeight: 700,
++                    fontSize: '0.72rem',
++                  }}
++                />
++                <Chip
++                  label={summary.subBadge}
++                  size="small"
++                  sx={{
++                    height: 22,
++                    bgcolor: toneStyle.badgeBg,
++                    color: toneStyle.color,
++                    fontWeight: 700,
++                    fontSize: '0.72rem',
++                  }}
++                />
++              </Stack>
++              <Typography
++                sx={{
++                  fontSize: { xs: '1.125rem', sm: '1.25rem' },
++                  fontWeight: 800,
++                  lineHeight: 1.4,
++                  color: toneStyle.color,
++                  wordBreak: 'keep-all',
++                }}
++              >
++                {summary.headline}
++              </Typography>
++            </Box>
++          </Stack>
++        </CardContent>
++      </Card>
++
++      {/* ② 버리는 방법: 4원칙 행동 아이콘 스텝 바 + 번호형 단계 리스트 */}
+       <Card
+         component="section"
+         sx={{
+-          bgcolor: 'primary.light',
++          bgcolor: 'background.paper',
+           borderLeft: '4px solid',
+           borderLeftColor: 'primary.main',
+         }}
+       >
+-        <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
++        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+           <Typography variant="h2" component="h2" gutterBottom sx={{ color: 'primary.dark' }}>
+             버리는 방법
+           </Typography>
+-          <Typography sx={{ fontSize: '1.0625rem', lineHeight: 1.7 }}>{item.howTo}</Typography>
++
++          <Box
++            aria-label="배출 전처리 4원칙"
++            sx={{
++              mt: 1.5,
++              mb: 2.5,
++              display: 'grid',
++              gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' },
++              gap: 1,
++            }}
++          >
++            {actionSteps.map((step) => (
++              <Stack
++                key={step.key}
++                direction="row"
++                spacing={0.75}
++                sx={{
++                  px: 1.25,
++                  py: 1,
++                  borderRadius: 2,
++                  border: '1px solid',
++                  borderColor: step.active ? 'primary.main' : 'divider',
++                  bgcolor: step.active ? 'primary.light' : '#F8FAFC',
++                  color: step.active ? 'primary.dark' : 'text.disabled',
++                  alignItems: 'center',
++                  justifyContent: 'center',
++                }}
++              >
++                {STEP_ICON[step.key]}
++                <Typography
++                  variant="body2"
++                  sx={{
++                    fontWeight: step.active ? 700 : 500,
++                    color: 'inherit',
++                    fontSize: '0.8125rem',
++                    whiteSpace: 'nowrap',
++                  }}
++                >
++                  {step.label}
++                </Typography>
++                {step.active && (
++                  <CheckCircleOutlineRoundedIcon sx={{ fontSize: 15, color: 'primary.main' }} />
++                )}
++              </Stack>
++            ))}
++          </Box>
++
++          <Stack component="ol" spacing={1.5} sx={{ listStyle: 'none', m: 0, p: 0 }}>
++            {howToSteps.map((stepText, idx) => (
++              <Stack
++                key={`${item.id}-step-${idx}`}
++                component="li"
++                direction="row"
++                spacing={1.5}
++                sx={{ alignItems: 'flex-start' }}
++              >
++                <Box
++                  aria-hidden="true"
++                  sx={{
++                    width: 26,
++                    height: 26,
++                    borderRadius: '50%',
++                    bgcolor: 'primary.main',
++                    color: 'primary.contrastText',
++                    display: 'flex',
++                    alignItems: 'center',
++                    justifyContent: 'center',
++                    fontWeight: 700,
++                    fontSize: '0.8125rem',
++                    flexShrink: 0,
++                    mt: 0.15,
++                  }}
++                >
++                  {idx + 1}
++                </Box>
++                <Typography sx={{ fontSize: '1rem', lineHeight: 1.65, flex: 1, wordBreak: 'keep-all' }}>
++                  {stepText}
++                </Typography>
++              </Stack>
++            ))}
++          </Stack>
+         </CardContent>
+       </Card>
+ 
+-      <Card component="section">
+-        <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+-          <Typography variant="h2" component="h2" gutterBottom>
+-            주의할 점
+-          </Typography>
+-          <Typography color="text.secondary">{item.caution}</Typography>
++      {/* ③ 주의할 점: 혼입·금지 강조 + 구청별 차이 안내 바 분리 */}
++      <Card
++        component="section"
++        sx={
++          cautionInfo.hasProhibition
++            ? {
++                bgcolor: '#FFFBEB',
++                borderColor: '#F59E0B',
++              }
++            : undefined
++        }
++      >
++        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
++          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
++            {cautionInfo.hasProhibition ? (
++              <WarningAmberOutlinedIcon sx={{ color: '#B45309' }} />
++            ) : (
++              <InfoOutlinedIcon sx={{ color: 'text.secondary' }} />
++            )}
++            <Typography
++              variant="h2"
++              component="h2"
++              sx={{ color: cautionInfo.hasProhibition ? '#92400E' : 'text.primary' }}
++            >
++              주의할 점
++            </Typography>
++          </Stack>
++
++          <Stack component="ul" spacing={0.75} sx={{ m: 0, pl: 2.5 }}>
++            {cautionInfo.bullets.map((bullet, idx) => (
++              <Typography
++                key={`${item.id}-caution-${idx}`}
++                component="li"
++                variant="body2"
++                sx={{
++                  color: cautionInfo.hasProhibition ? '#78350F' : 'text.secondary',
++                  lineHeight: 1.65,
++                  wordBreak: 'keep-all',
++                }}
++              >
++                {bullet}
++              </Typography>
++            ))}
++          </Stack>
++
++          {cautionInfo.hasDistrictDiff && (
++            <Stack
++              direction="row"
++              spacing={1}
++              sx={{
++                mt: 2,
++                p: 1.5,
++                borderRadius: 2,
++                bgcolor: '#EFF6FF',
++                border: '1px solid',
++                borderColor: '#BFDBFE',
++                color: '#1D4ED8',
++                alignItems: 'flex-start',
++              }}
++            >
++              <LocationOnOutlinedIcon sx={{ fontSize: 18, mt: 0.15, flexShrink: 0 }} />
++              <Typography variant="body2" sx={{ color: '#1E40AF', fontWeight: 600, lineHeight: 1.5 }}>
++                구청별 기준 차이 안내 — 세부 수거 요일·마대 규격·전용 수거함 위치는 거주하시는 구청 안내를 확인하세요.
++              </Typography>
++            </Stack>
++          )}
+         </CardContent>
+       </Card>
+ 
+-      <Box>{backButton}</Box>
++      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
++        {backButton}
++        <Button
++          component={RouterLink}
++          to={`/report?type=오배출&item=${encodeURIComponent(item.name)}`}
++          variant="contained"
++          startIcon={<ReportProblemOutlinedIcon />}
++        >
++          이 품목 오배출 제보하기
++        </Button>
++      </Stack>
+     </Stack>
+   );
+ }
+diff --git a/client/src/pages/citizen/MyReportPage.tsx b/client/src/pages/citizen/MyReportPage.tsx
+index 7630892..e2156ce 100644
+--- a/client/src/pages/citizen/MyReportPage.tsx
++++ b/client/src/pages/citizen/MyReportPage.tsx
+@@ -1,13 +1,21 @@
+ // 화면 4 · 내 제보 (/my-report)
+-// 배치: 제보 번호 입력 + 조회 → 결과 카드(종류, 내용, 주소, 상태 칩, 등록 시각) (docs/design-guide.md 5장)
++// 배치: 자동 보관함(localStorage) + 제보 번호 직접 조회 → 결과 카드(종류, 내용, 주소/핀, 첨부 사진, 등록·반영 시각)
+ 
++import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
++import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
++import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
++import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
++import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
+ import {
+   Alert,
+   Box,
+   Button,
+   Card,
+   CardContent,
++  Chip,
++  CircularProgress,
+   Divider,
++  IconButton,
+   Stack,
+   Step,
+   StepLabel,
+@@ -18,8 +26,11 @@ import {
+ import { useCallback, useEffect, useState, type FormEvent } from 'react';
+ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+ import { REPORT_STATUSES, type Report } from '../../../../shared/types';
++import { buildKakaoMapUrl } from '../../utils/locationPlatform';
+ import { StatusChip } from './citizenUi';
+-import { errorMessage, getReport } from './mock';
++import { errorMessage, getReport, getReportOptional } from './mock';
++import { readMyReportIds, removeMyReportId, removeMyReportIds } from './myReportStorage';
++import { PHOTO_SOURCE_BADGE_STYLE, formatCoords, formatPhotoDateKst, hasValidCoords } from './photoMeta';
+ 
+ function formatDate(iso: string) {
+   return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
+@@ -35,6 +46,53 @@ export function MyReportPage() {
+   const [loading, setLoading] = useState(false);
+   const [error, setError] = useState<string | null>(null);
+ 
++  const [savedReports, setSavedReports] = useState<Report[]>([]);
++  const [savedLoading, setSavedLoading] = useState(false);
++  const [savedNotice, setSavedNotice] = useState<string | null>(null);
++
++  const loadSavedReports = useCallback(async () => {
++    const ids = readMyReportIds();
++    if (ids.length === 0) {
++      setSavedReports([]);
++      setSavedNotice(null);
++      return;
++    }
++
++    setSavedLoading(true);
++    setSavedNotice(null);
++    const results = await Promise.allSettled(ids.map((id) => getReportOptional(id)));
++
++    const found: Report[] = [];
++    const missingIds: number[] = [];
++    let failedCount = 0;
++
++    results.forEach((result, index) => {
++      if (result.status === 'fulfilled') {
++        if (result.value) {
++          found.push(result.value);
++        } else {
++          missingIds.push(ids[index]);
++        }
++      } else {
++        failedCount++;
++      }
++    });
++
++    if (missingIds.length > 0) {
++      removeMyReportIds(missingIds);
++    }
++
++    setSavedReports(found);
++    if (failedCount > 0) {
++      setSavedNotice('일부 제보 상태를 불러오지 못했어요. 잠시 후 다시 새로고침해 주세요.');
++    }
++    setSavedLoading(false);
++  }, []);
++
++  useEffect(() => {
++    void loadSavedReports();
++  }, [loadSavedReports]);
++
+   const lookup = useCallback((id: string) => {
+     let ignore = false;
+     setLoading(true);
+@@ -66,6 +124,18 @@ export function MyReportPage() {
+     return lookup(idFromUrl);
+   }, [idFromUrl, lookup]);
+ 
++  const handleRefreshAll = () => {
++    void loadSavedReports();
++    if (idFromUrl && /^\d+$/.test(idFromUrl) && Number(idFromUrl) > 0) {
++      lookup(idFromUrl);
++    }
++  };
++
++  const handleRemoveSaved = (id: number) => {
++    removeMyReportId(id);
++    setSavedReports((prev) => prev.filter((item) => item.id !== id));
++  };
++
+   const trimmed = input.trim();
+   const isValidInput = /^\d+$/.test(trimmed) && Number(trimmed) > 0;
+ 
+@@ -86,12 +156,170 @@ export function MyReportPage() {
+           내 제보 현황
+         </Typography>
+         <Typography color="text.secondary">
+-          제보할 때 받은 번호를 입력하면 지금 어디까지 처리됐는지 알려 드려요.
++          이 브라우저에서 접수한 제보는 자동으로 모여 보여지며, 번호를 직접 입력해 조회할 수도 있어요.
+         </Typography>
+       </Box>
+ 
++      {/* 이 브라우저에서 접수한 내 제보 자동 보관함 */}
++      <Card component="section">
++        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
++          <Stack
++            direction={{ xs: 'column', sm: 'row' }}
++            spacing={1}
++            sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' }, mb: 2 }}
++          >
++            <Box>
++              <Typography variant="h2" component="h2" sx={{ fontSize: '1.125rem' }}>
++                이 브라우저에서 접수한 내 제보
++              </Typography>
++              <Typography variant="caption" color="text.secondary">
++                최근 10건까지 자동 저장되며, 삭제된 번호는 자동으로 정리돼요.
++              </Typography>
++            </Box>
++            <Button
++              type="button"
++              variant="outlined"
++              size="small"
++              startIcon={savedLoading ? <CircularProgress size={14} /> : <RefreshRoundedIcon />}
++              onClick={handleRefreshAll}
++              disabled={savedLoading}
++              sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
++            >
++              상태 새로고침
++            </Button>
++          </Stack>
++
++          {savedNotice && (
++            <Alert severity="warning" sx={{ mb: 2 }}>
++              {savedNotice}
++            </Alert>
++          )}
++
++          {savedLoading && savedReports.length === 0 ? (
++            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', py: 2 }}>
++              <CircularProgress size={18} />
++              <Typography variant="body2" color="text.secondary">
++                접수한 제보 상태를 확인하고 있어요…
++              </Typography>
++            </Stack>
++          ) : savedReports.length === 0 ? (
++            <Stack
++              direction={{ xs: 'column', sm: 'row' }}
++              spacing={1.5}
++              sx={{
++                p: 2,
++                borderRadius: 2,
++                bgcolor: 'background.default',
++                alignItems: { sm: 'center' },
++                justifyContent: 'space-between',
++              }}
++            >
++              <Typography variant="body2" color="text.secondary">
++                아직 이 브라우저에서 접수한 제보가 없어요.
++              </Typography>
++              <Button component={RouterLink} to="/report" size="small" variant="outlined">
++                첫 제보 작성하기
++              </Button>
++            </Stack>
++          ) : (
++            <Stack spacing={1.25}>
++              {savedReports.map((item) => {
++                const isSelected = String(item.id) === idFromUrl;
++                const photoCount = item.photos?.length ?? 0;
++                const hasCoords = hasValidCoords(item.lat, item.lng);
++                return (
++                  <Box
++                    key={item.id}
++                    sx={{
++                      p: 2,
++                      borderRadius: 2,
++                      border: '1px solid',
++                      borderColor: isSelected ? 'primary.main' : 'divider',
++                      bgcolor: isSelected ? 'primary.light' : 'background.default',
++                      transition: 'border-color 0.15s',
++                    }}
++                  >
++                    <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
++                      <Box
++                        onClick={() => setSearchParams({ id: String(item.id) })}
++                        sx={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
++                      >
++                        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', mb: 0.75 }}>
++                          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
++                            제보 #{item.id}
++                          </Typography>
++                          <StatusChip status={item.status} />
++                          <Chip label={item.type} size="small" variant="outlined" sx={{ height: 22 }} />
++                          {photoCount > 0 && (
++                            <Chip
++                              icon={<PhotoCameraOutlinedIcon />}
++                              label={`사진 ${photoCount}장`}
++                              size="small"
++                              variant="outlined"
++                              sx={{ height: 22 }}
++                            />
++                          )}
++                          {hasCoords && (
++                            <Chip
++                              icon={<LocationOnOutlinedIcon />}
++                              label="위치 핀"
++                              size="small"
++                              variant="outlined"
++                              sx={{ height: 22 }}
++                            />
++                          )}
++                        </Stack>
++
++                        <Typography
++                          variant="body2"
++                          noWrap
++                          sx={{ fontWeight: 500, mb: 0.5 }}
++                        >
++                          {item.content}
++                        </Typography>
++
++                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
++                          {item.address}
++                        </Typography>
++
++                        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.5 }}>
++                          <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
++                            등록: {formatDate(item.createdAt)}
++                          </Typography>
++                          {item.updatedAt && (
++                            <Typography
++                              variant="caption"
++                              sx={{ fontVariantNumeric: 'tabular-nums', color: 'primary.dark', fontWeight: 600 }}
++                            >
++                              처리 반영: {formatDate(item.updatedAt)}
++                            </Typography>
++                          )}
++                        </Stack>
++                      </Box>
++
++                      <IconButton
++                        size="small"
++                        aria-label={`제보 ${item.id}번 보관함에서 제거`}
++                        onClick={() => handleRemoveSaved(item.id)}
++                        sx={{ color: 'text.secondary', mt: -0.5, mr: -0.5 }}
++                      >
++                        <CloseRoundedIcon fontSize="small" />
++                      </IconButton>
++                    </Stack>
++                  </Box>
++                );
++              })}
++            </Stack>
++          )}
++        </CardContent>
++      </Card>
++
++      {/* 기존 제보 번호 직접 입력 조회 폼 */}
+       <Card>
+         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
++          <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>
++            다른 기기에서 접수한 제보 번호로 조회
++          </Typography>
+           <Stack
+             component="form"
+             direction={{ xs: 'column', sm: 'row' }}
+@@ -142,6 +370,14 @@ export function MyReportPage() {
+ 
+ function ReportStatusCard({ report }: { report: Report }) {
+   const activeStep = REPORT_STATUSES.indexOf(report.status);
++  const hasCoords = hasValidCoords(report.lat, report.lng);
++  const photoCount = report.photos?.length ?? 0;
++  const kakaoUrl = buildKakaoMapUrl(
++    `제보 #${report.id}`,
++    hasCoords ? report.lat : undefined,
++    hasCoords ? report.lng : undefined,
++    report.address,
++  );
+ 
+   return (
+     <Card component="section">
+@@ -170,24 +406,130 @@ function ReportStatusCard({ report }: { report: Report }) {
+           <Stack component="dl" spacing={1.5} sx={{ m: 0 }}>
+             <InfoRow label="종류" value={report.type} />
+             <InfoRow label="내용" value={report.content} />
+-            <InfoRow label="주소" value={report.address} />
++            <InfoRow
++              label="주소"
++              value={report.address}
++              extra={
++                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', mt: 0.5 }}>
++                  {hasCoords && (
++                    <Typography
++                      variant="caption"
++                      color="text.secondary"
++                      sx={{ fontVariantNumeric: 'tabular-nums' }}
++                    >
++                      좌표: {formatCoords(report.lat!, report.lng!)}
++                    </Typography>
++                  )}
++                  <Button
++                    component="a"
++                    href={kakaoUrl}
++                    target="_blank"
++                    rel="noopener noreferrer"
++                    size="small"
++                    endIcon={<OpenInNewRoundedIcon fontSize="small" />}
++                    sx={{ py: 0, px: 0.75, fontSize: '0.75rem' }}
++                  >
++                    {hasCoords ? '카카오맵으로 열기' : '카카오맵 주소 검색'}
++                  </Button>
++                </Stack>
++              }
++            />
+             <InfoRow label="등록 시각" value={formatDate(report.createdAt)} />
++            {report.updatedAt && (
++              <InfoRow label="처리 반영" value={formatDate(report.updatedAt)} highlight />
++            )}
++            <InfoRow label="첨부 사진" value={photoCount > 0 ? `${photoCount}장 첨부됨` : '없음'} />
+           </Stack>
++
++          {photoCount > 0 && report.photos && (
++            <Box
++              sx={{
++                display: 'grid',
++                gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
++                gap: 1.25,
++              }}
++            >
++              {report.photos.map((photo, index) => {
++                const badge = PHOTO_SOURCE_BADGE_STYLE[photo.source];
++                return (
++                  <Box
++                    key={`${report.id}-photo-${index}`}
++                    sx={{
++                      border: '1px solid',
++                      borderColor: 'divider',
++                      borderRadius: 2,
++                      overflow: 'hidden',
++                      bgcolor: 'background.default',
++                    }}
++                  >
++                    <Box
++                      component="img"
++                      src={photo.dataUrl}
++                      alt={`제보 사진 ${index + 1}`}
++                      sx={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', display: 'block' }}
++                    />
++                    <Stack spacing={0.25} sx={{ p: 1 }}>
++                      <Chip
++                        label={badge.shortLabel}
++                        size="small"
++                        sx={{
++                          alignSelf: 'flex-start',
++                          height: 20,
++                          fontSize: '0.68rem',
++                          fontWeight: 700,
++                          bgcolor: badge.bg,
++                          color: badge.color,
++                        }}
++                      />
++                      <Typography
++                        variant="caption"
++                        color="text.secondary"
++                        sx={{ fontVariantNumeric: 'tabular-nums' }}
++                      >
++                        {formatPhotoDateKst(photo.takenAt)} KST
++                      </Typography>
++                    </Stack>
++                  </Box>
++                );
++              })}
++            </Box>
++          )}
+         </Stack>
+       </CardContent>
+     </Card>
+   );
+ }
+ 
+-function InfoRow({ label, value }: { label: string; value: string }) {
++function InfoRow({
++  label,
++  value,
++  extra,
++  highlight = false,
++}: {
++  label: string;
++  value: string;
++  extra?: React.ReactNode;
++  highlight?: boolean;
++}) {
+   return (
+     <Stack direction="row" spacing={2}>
+-      <Typography component="dt" variant="body2" color="text.secondary" sx={{ width: 72, flexShrink: 0 }}>
++      <Typography component="dt" variant="body2" color="text.secondary" sx={{ width: 76, flexShrink: 0 }}>
+         {label}
+       </Typography>
+-      <Typography component="dd" variant="body2" sx={{ m: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+-        {value}
+-      </Typography>
++      <Box component="dd" sx={{ m: 0, flex: 1, minWidth: 0 }}>
++        <Typography
++          variant="body2"
++          sx={{
++            whiteSpace: 'pre-wrap',
++            wordBreak: 'break-word',
++            fontWeight: highlight ? 600 : 400,
++            color: highlight ? 'primary.dark' : 'text.primary',
++          }}
++        >
++          {value}
++        </Typography>
++        {extra}
++      </Box>
+     </Stack>
+   );
+ }
+diff --git a/client/src/pages/citizen/ReportLocationField.tsx b/client/src/pages/citizen/ReportLocationField.tsx
+new file mode 100644
+index 0000000..5030b61
+--- /dev/null
++++ b/client/src/pages/citizen/ReportLocationField.tsx
+@@ -0,0 +1,537 @@
++// 제보 위치 입력 필드: 도로명 주소 검색(Daum Postcode embed Dialog) + GPS + Leaflet 핀 지도 + 관할 자치구 자동 인식
++
++import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
++import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
++import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
++import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
++import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
++import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
++import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
++import {
++  Alert,
++  Box,
++  Button,
++  Chip,
++  CircularProgress,
++  Dialog,
++  DialogContent,
++  DialogTitle,
++  IconButton,
++  Stack,
++  TextField,
++  Typography,
++} from '@mui/material';
++import { useCallback, useEffect, useRef, useState } from 'react';
++import {
++  DAEJEON_CENTER,
++  buildKakaoMapUrl,
++  createPinIcon,
++  detectDaejeonDistrict,
++  ensureDaumPostcodeLoaded,
++  ensureLeafletLoaded,
++  geocodeAddressKo,
++  reverseGeocodeKo,
++} from '../../utils/locationPlatform';
++
++export type LocationUpdate = {
++  lat: number;
++  lng: number;
++  address?: string;
++};
++
++type ReportLocationFieldProps = {
++  address: string;
++  lat?: number;
++  lng?: number;
++  onAddressChange: (address: string) => void;
++  onLocationChange: (location: LocationUpdate) => void;
++  onAddressBlur?: () => void;
++  error?: boolean;
++  helperText?: string;
++};
++
++type DaumPostcodeData = {
++  roadAddress?: string;
++  jibunAddress?: string;
++  buildingName?: string;
++  apartment?: string;
++};
++
++function hasCoords(lat?: number, lng?: number): boolean {
++  return (
++    typeof lat === 'number' &&
++    Number.isFinite(lat) &&
++    typeof lng === 'number' &&
++    Number.isFinite(lng)
++  );
++}
++
++export function ReportLocationField({
++  address,
++  lat,
++  lng,
++  onAddressChange,
++  onLocationChange,
++  onAddressBlur,
++  error = false,
++  helperText,
++}: ReportLocationFieldProps) {
++  const [postcodeOpen, setPostcodeOpen] = useState(false);
++  const [postcodeLoading, setPostcodeLoading] = useState(false);
++  const [postcodeError, setPostcodeError] = useState<string | null>(null);
++  const [gpsLoading, setGpsLoading] = useState(false);
++  const [notice, setNotice] = useState<{ severity: 'info' | 'warning' | 'success'; text: string } | null>(null);
++  const [mapReady, setMapReady] = useState(false);
++  const [mapError, setMapError] = useState<string | null>(null);
++
++  const mapContainerRef = useRef<HTMLDivElement | null>(null);
++  const postcodeContainerRef = useRef<HTMLDivElement | null>(null);
++  const mapRef = useRef<any>(null);
++  const markerRef = useRef<any>(null);
++  const onLocationChangeRef = useRef(onLocationChange);
++  const onAddressChangeRef = useRef(onAddressChange);
++  const suppressGeocodeRef = useRef<string | null>(null);
++  const userTypingGeocodeRef = useRef(false);
++  const reverseSeqRef = useRef(0);
++  const forwardSeqRef = useRef(0);
++
++  onLocationChangeRef.current = onLocationChange;
++  onAddressChangeRef.current = onAddressChange;
++
++  const pinned = hasCoords(lat, lng);
++  const centerLat = pinned ? lat! : DAEJEON_CENTER.lat;
++  const centerLng = pinned ? lng! : DAEJEON_CENTER.lng;
++  const districtInfo = detectDaejeonDistrict(address);
++
++  const handlePinMoved = useCallback(async (nextLat: number, nextLng: number) => {
++    const seq = ++reverseSeqRef.current;
++    onLocationChangeRef.current({ lat: nextLat, lng: nextLng });
++
++    const resolved = await reverseGeocodeKo(nextLat, nextLng);
++    if (seq !== reverseSeqRef.current || !resolved) return;
++    suppressGeocodeRef.current = resolved.trim();
++    onLocationChangeRef.current({ lat: nextLat, lng: nextLng, address: resolved });
++  }, []);
++
++  // Leaflet 지도 초기화
++  useEffect(() => {
++    let cancelled = false;
++
++    ensureLeafletLoaded()
++      .then((L) => {
++        if (cancelled || !mapContainerRef.current) return;
++        if (mapRef.current) return;
++
++        const map = L.map(mapContainerRef.current, {
++          center: [centerLat, centerLng],
++          zoom: pinned ? 16 : 13,
++          scrollWheelZoom: false,
++        });
++
++        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
++          attribution: '&copy; OpenStreetMap contributors',
++          maxZoom: 19,
++        }).addTo(map);
++
++        const marker = L.marker([centerLat, centerLng], {
++          draggable: true,
++          icon: createPinIcon(L, '#059669'),
++        }).addTo(map);
++
++        marker.on('dragend', () => {
++          const pos = marker.getLatLng();
++          void handlePinMoved(pos.lat, pos.lng);
++        });
++
++        map.on('click', (e: { latlng?: { lat: number; lng: number } }) => {
++          if (!e.latlng) return;
++          marker.setLatLng([e.latlng.lat, e.latlng.lng]);
++          void handlePinMoved(e.latlng.lat, e.latlng.lng);
++        });
++
++        mapRef.current = map;
++        markerRef.current = marker;
++        setMapReady(true);
++        setMapError(null);
++      })
++      .catch(() => {
++        if (!cancelled) {
++          setMapError('지도를 불러오지 못했어요. 네트워크 연결을 확인하거나 주소를 직접 입력해 주세요.');
++        }
++      });
++
++    return () => {
++      cancelled = true;
++      if (mapRef.current) {
++        mapRef.current.remove();
++        mapRef.current = null;
++        markerRef.current = null;
++      }
++    };
++    // 초기 1회 마운트 전용 (좌표 변경은 아래 effect에서 부드럽게 이동)
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [handlePinMoved]);
++
++  // 외부 상태(lat, lng) 변경 시 지도 핀 부드럽게 이동
++  useEffect(() => {
++    if (!mapReady || !mapRef.current || !markerRef.current) return;
++    if (!hasCoords(lat, lng)) return;
++
++    const current = markerRef.current.getLatLng();
++    const movedEnough =
++      Math.abs(current.lat - lat!) > 0.00001 || Math.abs(current.lng - lng!) > 0.00001;
++    if (movedEnough) {
++      markerRef.current.setLatLng([lat!, lng!]);
++      mapRef.current.setView([lat!, lng!], Math.max(mapRef.current.getZoom(), 16), {
++        animate: true,
++      });
++    }
++  }, [lat, lng, mapReady]);
++
++  // 주소 직접 입력 시 디바운스 지오코딩으로 지도 핀 이동 (사진·GPS·핀 드래그로 갱신된 좌표 덮어쓰기 방지)
++  useEffect(() => {
++    const trimmed = address.trim();
++    if (trimmed.length < 4) return;
++    if (!userTypingGeocodeRef.current) return;
++    userTypingGeocodeRef.current = false;
++    if (suppressGeocodeRef.current && suppressGeocodeRef.current === trimmed) {
++      suppressGeocodeRef.current = null;
++      return;
++    }
++
++    const seq = ++forwardSeqRef.current;
++    const timer = window.setTimeout(async () => {
++      const coords = await geocodeAddressKo(trimmed);
++      if (seq !== forwardSeqRef.current || !coords) return;
++      onLocationChangeRef.current({ lat: coords.lat, lng: coords.lng });
++    }, 650);
++
++    return () => window.clearTimeout(timer);
++  }, [address]);
++
++  // Daum 우편번호 모달 임베드 렌더링
++  const embedPostcode = useCallback(async () => {
++    setPostcodeLoading(true);
++    setPostcodeError(null);
++    try {
++      const Postcode = await ensureDaumPostcodeLoaded();
++      const container = postcodeContainerRef.current;
++      if (!container) return;
++      container.innerHTML = '';
++
++      new Postcode({
++        width: '100%',
++        height: '100%',
++        oncomplete: async (data: DaumPostcodeData) => {
++          const base = data.roadAddress || data.jibunAddress || '';
++          const extra =
++            data.buildingName && data.apartment === 'Y' ? ` (${data.buildingName})` : '';
++          const selected = `${base}${extra}`.trim();
++          setPostcodeOpen(false);
++          if (!selected) return;
++
++          suppressGeocodeRef.current = selected;
++          onAddressChangeRef.current(selected);
++          setNotice({ severity: 'success', text: '선택한 도로명 주소로 지도 핀을 이동하고 있어요.' });
++
++          const seq = ++forwardSeqRef.current;
++          const coords = await geocodeAddressKo(selected);
++          if (seq === forwardSeqRef.current && coords) {
++            onLocationChangeRef.current({ lat: coords.lat, lng: coords.lng });
++          }
++        },
++      }).embed(container, { autoClose: false });
++    } catch {
++      setPostcodeError('주소 검색 창을 불러오지 못했어요. 아래 주소 칸에 직접 입력해 주세요.');
++    } finally {
++      setPostcodeLoading(false);
++    }
++  }, []);
++
++  const handleOpenPostcode = () => {
++    setPostcodeOpen(true);
++    setPostcodeError(null);
++  };
++
++  const handleUseGps = () => {
++    setNotice(null);
++    if (typeof navigator === 'undefined' || !navigator.geolocation) {
++      onLocationChangeRef.current({ lat: DAEJEON_CENTER.lat, lng: DAEJEON_CENTER.lng });
++      setNotice({
++        severity: 'warning',
++        text: '이 브라우저는 위치 기능을 지원하지 않아요. 대전 기본 지도에서 핀을 직접 옮겨 주세요.',
++      });
++      return;
++    }
++
++    setGpsLoading(true);
++    navigator.geolocation.getCurrentPosition(
++      async (pos) => {
++        const nextLat = pos.coords.latitude;
++        const nextLng = pos.coords.longitude;
++        onLocationChangeRef.current({ lat: nextLat, lng: nextLng });
++        const resolved = await reverseGeocodeKo(nextLat, nextLng);
++        if (resolved) {
++          suppressGeocodeRef.current = resolved.trim();
++          onLocationChangeRef.current({ lat: nextLat, lng: nextLng, address: resolved });
++          setNotice({ severity: 'success', text: '현재 위치로 주소와 지도 핀을 설정했어요.' });
++        } else {
++          setNotice({
++            severity: 'info',
++            text: '현재 위치 핀을 잡았어요. 주소가 비어 있다면 도로명 주소를 함께 입력해 주세요.',
++          });
++        }
++        setGpsLoading(false);
++      },
++      () => {
++        onLocationChangeRef.current({ lat: DAEJEON_CENTER.lat, lng: DAEJEON_CENTER.lng });
++        setNotice({
++          severity: 'warning',
++          text: '위치 권한이 거부됐거나 찾을 수 없어요. 대전 기본 지도에서 클릭·드래그로 핀을 지정해 주세요.',
++        });
++        setGpsLoading(false);
++      },
++      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 },
++    );
++  };
++
++  const kakaoUrl = buildKakaoMapUrl(
++    address.trim() || '분리온 제보 위치',
++    pinned ? lat : undefined,
++    pinned ? lng : undefined,
++    address,
++  );
++
++  return (
++    <Stack spacing={1.5}>
++      <TextField
++        label="주소"
++        value={address}
++        onChange={(e) => {
++          userTypingGeocodeRef.current = true;
++          onAddressChange(e.target.value);
++        }}
++        onBlur={onAddressBlur}
++        placeholder="예: 대전 서구 둔산동 123"
++        required
++        fullWidth
++        error={error}
++        helperText={helperText}
++      />
++
++      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
++        <Button
++          type="button"
++          variant="outlined"
++          size="small"
++          startIcon={<SearchRoundedIcon />}
++          onClick={handleOpenPostcode}
++        >
++          도로명 주소 찾기
++        </Button>
++        <Button
++          type="button"
++          variant="outlined"
++          size="small"
++          startIcon={gpsLoading ? <CircularProgress size={16} /> : <MyLocationRoundedIcon />}
++          onClick={handleUseGps}
++          disabled={gpsLoading}
++        >
++          {gpsLoading ? '위치 확인 중…' : '내 현재 위치(GPS)'}
++        </Button>
++      </Stack>
++
++      {/* 관할 자치구 자동 인식 배지 */}
++      {address.trim().length > 0 && (
++        <Box>
++          {districtInfo.district ? (
++            <Chip
++              icon={<CheckCircleRoundedIcon />}
++              label={`관할 구청: 대전 ${districtInfo.district} 자동 분류`}
++              size="small"
++              sx={{
++                bgcolor: 'primary.light',
++                color: 'primary.dark',
++                fontWeight: 600,
++                '& .MuiChip-icon': { color: 'primary.main' },
++              }}
++            />
++          ) : districtInfo.isOutsideDaejeon ? (
++            <Chip
++              icon={<WarningAmberRoundedIcon />}
++              label="대전 외 지역 주소예요 — 관할 지자체를 확인해 주세요"
++              size="small"
++              sx={{
++                bgcolor: '#FEF3C7',
++                color: '#B45309',
++                fontWeight: 600,
++                '& .MuiChip-icon': { color: '#B45309' },
++              }}
++            />
++          ) : (
++            <Chip
++              icon={<InfoOutlinedIcon />}
++              label="주소 앞부분에 구 이름(서구·유성구·중구·대덕구·동구)을 넣으면 자동 분류돼요"
++              size="small"
++              variant="outlined"
++              sx={{ borderColor: 'divider', color: 'text.secondary' }}
++            />
++          )}
++        </Box>
++      )}
++
++      {notice && <Alert severity={notice.severity}>{notice.text}</Alert>}
++
++      {/* Leaflet 인터랙티브 핀 지도 */}
++      <Box
++        sx={{
++          border: '1px solid',
++          borderColor: 'divider',
++          borderRadius: 2,
++          overflow: 'hidden',
++          bgcolor: 'background.default',
++        }}
++      >
++        <Stack
++          direction="row"
++          spacing={1}
++          sx={{
++            px: 1.5,
++            py: 1,
++            bgcolor: 'background.paper',
++            borderBottom: '1px solid',
++            borderBottomColor: 'divider',
++            justifyContent: 'space-between',
++            alignItems: 'center',
++            flexWrap: 'wrap',
++            gap: 1,
++          }}
++        >
++          <Typography
++            variant="caption"
++            color="text.secondary"
++            sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
++          >
++            {pinned
++              ? `핀 좌표: ${lat!.toFixed(5)}, ${lng!.toFixed(5)}`
++              : `기본 중심(대전시청): ${DAEJEON_CENTER.lat.toFixed(4)}, ${DAEJEON_CENTER.lng.toFixed(4)}`}
++          </Typography>
++          <Button
++            component="a"
++            href={kakaoUrl}
++            target="_blank"
++            rel="noopener noreferrer"
++            size="small"
++            endIcon={<OpenInNewRoundedIcon fontSize="small" />}
++            sx={{ py: 0.25, px: 1, fontSize: '0.75rem' }}
++          >
++            카카오맵으로 열기
++          </Button>
++        </Stack>
++
++        {mapError ? (
++          <Alert severity="warning" sx={{ borderRadius: 0 }}>
++            {mapError}
++          </Alert>
++        ) : (
++          <Box sx={{ position: 'relative' }}>
++            <Box
++              ref={mapContainerRef}
++              sx={{
++                width: '100%',
++                height: 240,
++                zIndex: 0,
++              }}
++            />
++            {!mapReady && (
++              <Stack
++                spacing={1}
++                sx={{
++                  position: 'absolute',
++                  inset: 0,
++                  bgcolor: 'rgba(248, 250, 252, 0.88)',
++                  alignItems: 'center',
++                  justifyContent: 'center',
++                }}
++              >
++                <CircularProgress size={24} />
++                <Typography variant="caption" color="text.secondary">
++                  지도를 불러오는 중이에요…
++                </Typography>
++              </Stack>
++            )}
++          </Box>
++        )}
++
++        <Typography
++          variant="caption"
++          color="text.secondary"
++          sx={{ display: 'block', px: 1.5, py: 0.75, bgcolor: 'background.paper' }}
++        >
++          지도를 클릭하거나 초록 핀을 드래그해 정확한 배출 위치를 미세 조정할 수 있어요.
++        </Typography>
++      </Box>
++
++      {/* 도로명 주소 검색 Dialog (팝업 차단 회피용 embed) */}
++      <Dialog
++        open={postcodeOpen}
++        onClose={() => setPostcodeOpen(false)}
++        fullWidth
++        maxWidth="sm"
++        slotProps={{
++          transition: {
++            onEntered: () => {
++              void embedPostcode();
++            },
++          },
++        }}
++      >
++        <DialogTitle
++          sx={{
++            display: 'flex',
++            justifyContent: 'space-between',
++            alignItems: 'center',
++            py: 1.5,
++          }}
++        >
++          도로명 주소 찾기
++          <IconButton
++            aria-label="주소 검색 닫기"
++            size="small"
++            onClick={() => setPostcodeOpen(false)}
++          >
++            <CloseRoundedIcon />
++          </IconButton>
++        </DialogTitle>
++        <DialogContent dividers sx={{ p: 0 }}>
++          {postcodeError ? (
++            <Box sx={{ p: 3 }}>
++              <Alert severity="warning">{postcodeError}</Alert>
++            </Box>
++          ) : (
++            <Box sx={{ position: 'relative', width: '100%', height: 460 }}>
++              <Box ref={postcodeContainerRef} sx={{ width: '100%', height: '100%' }} />
++              {postcodeLoading && (
++                <Stack
++                  spacing={1}
++                  sx={{
++                    position: 'absolute',
++                    inset: 0,
++                    bgcolor: 'background.paper',
++                    alignItems: 'center',
++                    justifyContent: 'center',
++                  }}
++                >
++                  <CircularProgress size={28} />
++                  <Typography variant="body2" color="text.secondary">
++                    주소 검색 화면을 불러오는 중이에요…
++                  </Typography>
++                </Stack>
++              )}
++            </Box>
++          )}
++        </DialogContent>
++      </Dialog>
++    </Stack>
++  );
++}
+diff --git a/client/src/pages/citizen/ReportPage.tsx b/client/src/pages/citizen/ReportPage.tsx
+index e7ade7f..3297f44 100644
+--- a/client/src/pages/citizen/ReportPage.tsx
++++ b/client/src/pages/citizen/ReportPage.tsx
+@@ -1,11 +1,12 @@
+ // 화면 3 · 제보하기 (/report)
+-// 배치: 종류 → 내용 → 주소 → 제출. 제출 후 제보 번호를 크게 표시 (docs/design-guide.md 5장)
++// 배치: 종류 → 원터치 상황 칩 + 내용 → 사진(촬영 로그·스탬프) → 위치(주소 검색·GPS·지도·관할구) → 제출
+ 
+ import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
+ import {
+   Alert,
+   Box,
+   Button,
++  Chip,
+   Card,
+   CardContent,
+   MenuItem,
+@@ -14,15 +15,98 @@ import {
+   Typography,
+ } from '@mui/material';
+ import { useState, type FormEvent } from 'react';
+-import { Link as RouterLink } from 'react-router-dom';
+-import { REPORT_TYPES, type Report, type ReportType } from '../../../../shared/types';
++import { Link as RouterLink, useSearchParams } from 'react-router-dom';
++import {
++  REPORT_TYPES,
++  type Report,
++  type ReportPhoto,
++  type ReportType,
++} from '../../../../shared/types';
++import { detectDaejeonDistrict } from '../../utils/locationPlatform';
+ import { createReport, errorMessage } from './mock';
+-import { ReportPhotoField } from './ReportPhotoField'; // [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제
++import { saveMyReportId } from './myReportStorage';
++import { ReportLocationField, type LocationUpdate } from './ReportLocationField';
++import { ReportPhotoField, type PhotoLocationPayload } from './ReportPhotoField';
++
++const QUICK_SITUATION_CHIPS: Record<ReportType, readonly string[]> = {
++  무단투기: [
++    '골목에 대형 쓰레기가 쌓여 있어요',
++    '종량제 봉투 없이 버려졌어요',
++    '인도 통행을 방해하고 있어요',
++    '악취가 심하고 벌레가 생겼어요',
++  ],
++  오배출: [
++    '음식물 쓰레기가 섞여 있어요',
++    '재활용품에 이물질이 묻어 있어요',
++    '배출 요일·시간을 지키지 않았어요',
++    '전용 수거함이 아닌 곳에 버려졌어요',
++  ],
++  수거누락: [
++    '이틀째 수거되지 않았어요',
++    '수거함 주변이 가득 넘쳐요',
++    '종량제 봉투만 두고 갔어요',
++    '대형폐기물 스티커 부착분 미수거',
++  ],
++  기타: [
++    '수거함이 파손·훼손되었어요',
++    '분리배출 안내표지가 떨어졌어요',
++    '배출 장소가 불분명해요',
++    '반복 민원 발생 구역이에요',
++  ],
++};
++
++function isReportType(value: string | null): value is ReportType {
++  return value !== null && (REPORT_TYPES as string[]).includes(value);
++}
++
++/** 한국어 받침 여부에 따라 자연스러운 조사('이'/'가')를 붙인다 */
++function subjectParticle(word: string): '이' | '가' {
++  const last = word.trim().charCodeAt(word.trim().length - 1);
++  if (last >= 0xac00 && last <= 0xd7a3) {
++    return (last - 0xac00) % 28 === 0 ? '가' : '이';
++  }
++  return '이';
++}
++
++function buildInitialContent(itemName: string | null, initialType: ReportType): string {
++  const trimmed = itemName?.trim();
++  if (!trimmed) return '';
++  if (initialType === '오배출') {
++    return `${trimmed}${subjectParticle(trimmed)} 잘못 배출되어 있어요.`;
++  }
++  return `${trimmed} 관련 제보입니다.`;
++}
++
++type PhotoLocationNotice =
++  | {
++      kind: 'auto';
++      label: string;
++    }
++  | {
++      kind: 'manual-kept';
++      label: string;
++      location: { lat: number; lng: number; address?: string };
++    };
++
++function formatPhotoLocationLabel(location: { lat: number; lng: number; address?: string }): string {
++  const trimmed = location.address?.trim();
++  if (trimmed) return trimmed;
++  return `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`;
++}
+ 
+ export function ReportPage() {
+-  const [type, setType] = useState<ReportType>('무단투기');
+-  const [content, setContent] = useState('');
++  const [searchParams] = useSearchParams();
++  const queryType = searchParams.get('type');
++  const queryItem = searchParams.get('item');
++  const initialType: ReportType = isReportType(queryType) ? queryType : '무단투기';
++
++  const [type, setType] = useState<ReportType>(initialType);
++  const [content, setContent] = useState(() => buildInitialContent(queryItem, initialType));
+   const [address, setAddress] = useState('');
++  const [coords, setCoords] = useState<{ lat: number; lng: number } | undefined>(undefined);
++  const [addressSource, setAddressSource] = useState<'empty' | 'photo' | 'manual'>('empty');
++  const [photoLocationNotice, setPhotoLocationNotice] = useState<PhotoLocationNotice | null>(null);
++  const [photos, setPhotos] = useState<ReportPhoto[]>([]);
+   const [touched, setTouched] = useState({ content: false, address: false });
+   const [submitting, setSubmitting] = useState(false);
+   const [error, setError] = useState<string | null>(null);
+@@ -33,6 +117,60 @@ export function ReportPage() {
+   const addressEmpty = address.trim().length === 0;
+   const canSubmit = !contentEmpty && !addressEmpty && !submitting;
+ 
++  const handleSituationChip = (phrase: string) => {
++    setContent((prev) => {
++      const trimmed = prev.trim();
++      if (!trimmed) return phrase;
++      if (trimmed.includes(phrase)) return prev;
++      return `${trimmed}\n${phrase}`;
++    });
++  };
++
++  const handleAddressChange = (nextAddress: string) => {
++    setAddress(nextAddress);
++    if (nextAddress.trim().length === 0) {
++      setAddressSource('empty');
++      setPhotoLocationNotice(null);
++    } else {
++      setAddressSource('manual');
++      setPhotoLocationNotice((prev) => (prev?.kind === 'auto' ? null : prev));
++    }
++  };
++
++  const handleLocationChange = (next: LocationUpdate) => {
++    setCoords({ lat: next.lat, lng: next.lng });
++    if (next.address && next.address.trim()) {
++      setAddress(next.address.trim());
++      setAddressSource('manual');
++    }
++    setPhotoLocationNotice((prev) => (prev?.kind === 'auto' ? null : prev));
++  };
++
++  const handleLocationFromPhoto = (next: PhotoLocationPayload) => {
++    const label = formatPhotoLocationLabel(next);
++    const hasManualAddress = address.trim().length > 0 && addressSource === 'manual';
++
++    if (!next.forceOverwrite && hasManualAddress) {
++      setPhotoLocationNotice({
++        kind: 'manual-kept',
++        label,
++        location: { lat: next.lat, lng: next.lng, address: next.address },
++      });
++      return;
++    }
++
++    setCoords({ lat: next.lat, lng: next.lng });
++    if (next.address && next.address.trim()) {
++      setAddress(next.address.trim());
++      setAddressSource('photo');
++    } else if (address.trim().length === 0) {
++      setAddressSource('empty');
++    } else {
++      setAddressSource('photo');
++    }
++    setPhotoLocationNotice({ kind: 'auto', label });
++  };
++
+   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+     e.preventDefault();
+     setTouched({ content: true, address: true });
+@@ -40,7 +178,15 @@ export function ReportPage() {
+     setSubmitting(true);
+     setError(null);
+     try {
+-      setCreated(await createReport({ type, content: content.trim(), address: address.trim() }));
++      const report = await createReport({
++        type,
++        content: content.trim(),
++        address: address.trim(),
++        ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
++        ...(photos.length > 0 ? { photos } : {}),
++      });
++      saveMyReportId(report.id);
++      setCreated(report);
+     } catch (err) {
+       setError(errorMessage(err)); // 서버 오류 문구를 그대로 보여 준다
+     } finally {
+@@ -52,12 +198,17 @@ export function ReportPage() {
+     setType('무단투기');
+     setContent('');
+     setAddress('');
++    setCoords(undefined);
++    setAddressSource('empty');
++    setPhotoLocationNotice(null);
++    setPhotos([]);
+     setTouched({ content: false, address: false });
+     setError(null);
+     setCreated(null);
+   };
+ 
+   if (created) {
++    const createdDistrict = detectDaejeonDistrict(created.address).district;
+     return (
+       <Card>
+         <CardContent sx={{ p: { xs: 3, sm: 5 }, textAlign: 'center' }}>
+@@ -66,7 +217,7 @@ export function ReportPage() {
+             제보가 접수됐어요
+           </Typography>
+           <Typography color="text.secondary">
+-            처리 상태를 확인할 때 아래 번호가 필요해요. 꼭 기억해 두세요.
++            이 브라우저의 &lsquo;내 제보&rsquo; 보관함에 자동으로 저장됐어요. 아래 번호로도 언제든 조회할 수 있어요.
+           </Typography>
+ 
+           <Box
+@@ -87,10 +238,35 @@ export function ReportPage() {
+             </Typography>
+           </Box>
+ 
++          <Stack
++            direction="row"
++            spacing={1}
++            useFlexGap
++            sx={{ justifyContent: 'center', flexWrap: 'wrap', mb: 3 }}
++          >
++            <Chip label={created.type} size="small" variant="outlined" />
++            {createdDistrict && (
++              <Chip
++                label={`관할: 대전 ${createdDistrict}`}
++                size="small"
++                sx={{ bgcolor: 'primary.light', color: 'primary.dark', fontWeight: 600 }}
++              />
++            )}
++            {typeof created.lat === 'number' && typeof created.lng === 'number' && (
++              <Chip label="위치 핀 포함" size="small" variant="outlined" />
++            )}
++            {created.photos && created.photos.length > 0 && (
++              <Chip label={`사진 ${created.photos.length}장 첨부`} size="small" variant="outlined" />
++            )}
++          </Stack>
++
+           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ justifyContent: 'center' }}>
+             <Button component={RouterLink} to={`/my-report?id=${created.id}`} variant="contained">
+               처리 상태 보기
+             </Button>
++            <Button component={RouterLink} to="/my-report" variant="outlined">
++              내 제보 보관함
++            </Button>
+             <Button variant="outlined" onClick={reset}>
+               새 제보 작성
+             </Button>
+@@ -111,9 +287,15 @@ export function ReportPage() {
+         </Typography>
+       </Box>
+ 
++      {queryItem?.trim() && (
++        <Alert severity="info">
++          <strong>{queryItem.trim()}</strong> 품목 상세에서 연결된 제보예요. 내용을 확인하고 위치만 지정해 주세요.
++        </Alert>
++      )}
++
+       <Card>
+         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+-          <Stack component="form" spacing={2.5} onSubmit={handleSubmit} noValidate>
++          <Stack component="form" spacing={3} onSubmit={handleSubmit} noValidate>
+             <TextField
+               select
+               label="종류"
+@@ -128,34 +310,101 @@ export function ReportPage() {
+               ))}
+             </TextField>
+ 
+-            <TextField
+-              label="내용"
+-              value={content}
+-              onChange={(e) => setContent(e.target.value)}
+-              onBlur={() => setTouched((t) => ({ ...t, content: true }))}
+-              placeholder="어떤 상황인지 적어 주세요."
+-              multiline
+-              minRows={4}
+-              required
+-              fullWidth
+-              error={touched.content && contentEmpty}
+-              helperText={touched.content && contentEmpty ? '신고 내용을 입력해 주세요.' : ' '}
++            <Box>
++              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1, fontWeight: 600 }}>
++                자주 쓰는 현장 상황 (눌러서 내용에 추가)
++              </Typography>
++              <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap', mb: 1.5 }}>
++                {QUICK_SITUATION_CHIPS[type].map((phrase) => {
++                  const selected = content.includes(phrase);
++                  return (
++                    <Chip
++                      key={phrase}
++                      label={phrase}
++                      size="small"
++                      clickable
++                      onClick={() => handleSituationChip(phrase)}
++                      variant={selected ? 'filled' : 'outlined'}
++                      sx={
++                        selected
++                          ? {
++                              bgcolor: 'primary.light',
++                              color: 'primary.dark',
++                              fontWeight: 600,
++                              border: '1px solid',
++                              borderColor: 'primary.main',
++                            }
++                          : { borderColor: 'divider', color: 'text.secondary' }
++                      }
++                    />
++                  );
++                })}
++              </Stack>
++
++              <TextField
++                label="내용"
++                value={content}
++                onChange={(e) => setContent(e.target.value)}
++                onBlur={() => setTouched((t) => ({ ...t, content: true }))}
++                placeholder="어떤 상황인지 적어 주세요."
++                multiline
++                minRows={4}
++                required
++                fullWidth
++                error={touched.content && contentEmpty}
++                helperText={touched.content && contentEmpty ? '신고 내용을 입력해 주세요.' : ' '}
++              />
++            </Box>
++
++            <ReportPhotoField
++              photos={photos}
++              onChange={setPhotos}
++              currentCoords={coords}
++              currentAddress={address}
++              onLocationFromPhoto={handleLocationFromPhoto}
+             />
+ 
+-            <TextField
+-              label="주소"
+-              value={address}
+-              onChange={(e) => setAddress(e.target.value)}
+-              onBlur={() => setTouched((t) => ({ ...t, address: true }))}
+-              placeholder="예: 대전 서구 둔산동 123"
+-              required
+-              fullWidth
++            {photoLocationNotice?.kind === 'auto' && (
++              <Alert severity="success">
++                사진 촬영 위치({photoLocationNotice.label})로 아래 주소와 지도 핀을 자동 입력했어요. 지도 핀을 움직여 미세 조정할 수 있어요.
++              </Alert>
++            )}
++
++            {photoLocationNotice?.kind === 'manual-kept' && (
++              <Alert
++                severity="info"
++                action={
++                  <Button
++                    type="button"
++                    color="inherit"
++                    size="small"
++                    onClick={() =>
++                      handleLocationFromPhoto({
++                        ...photoLocationNotice.location,
++                        forceOverwrite: true,
++                      })
++                    }
++                    sx={{ whiteSpace: 'nowrap', fontWeight: 700 }}
++                  >
++                    이 사진 위치로 변경
++                  </Button>
++                }
++              >
++                사진에서 촬영 위치({photoLocationNotice.label})가 확인됐어요. 현재 입력된 주소를 유지 중입니다.
++              </Alert>
++            )}
++
++            <ReportLocationField
++              address={address}
++              lat={coords?.lat}
++              lng={coords?.lng}
++              onAddressChange={handleAddressChange}
++              onLocationChange={handleLocationChange}
++              onAddressBlur={() => setTouched((t) => ({ ...t, address: true }))}
+               error={touched.address && addressEmpty}
+-              helperText={touched.address && addressEmpty ? '주소를 입력해 주세요.' : ' '}
++              helperText={touched.address && addressEmpty ? '주소를 입력해 주세요.' : undefined}
+             />
+ 
+-            <ReportPhotoField /> {/* [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제 */}
+-
+             {error && <Alert severity="error">{error}</Alert>}
+ 
+             <Button type="submit" variant="contained" size="large" disabled={!canSubmit}>
+diff --git a/client/src/pages/citizen/ReportPhotoField.tsx b/client/src/pages/citizen/ReportPhotoField.tsx
+index fcda988..805fc04 100644
+--- a/client/src/pages/citizen/ReportPhotoField.tsx
++++ b/client/src/pages/citizen/ReportPhotoField.tsx
+@@ -1,139 +1,519 @@
+-// [임시 기능] 제보 사진 올리기 — 팀 상의 전 시험용
+-//
+-// - 사업계획/디자인 가이드(docs/design-guide.md 9장)에서는 '사진 올리기'를 이번 범위에서 뺐다.
+-//   팀 상의 결과에 따라 유지하거나 제거한다.
+-// - 지금은 화면 안에서만 사진을 고르고 미리 볼 수 있다. shared/types.ts 의 CreateReportBody 와
+-//   API(JSON)에 사진 칸이 없어서 서버로는 보내지 않는다.
+-//
+-// 제거 방법 (이 기능과 관련된 곳은 아래 3곳뿐)
+-//   1. 이 파일(ReportPhotoField.tsx) 삭제
+-//   2. ReportPage.tsx 에서 '[사진 올리기]' 주석이 붙은 import 1줄 삭제
+-//   3. ReportPage.tsx 에서 '[사진 올리기]' 주석이 붙은 <ReportPhotoField /> 1줄 삭제
++// 제보 사진 첨부 및 2-Track 촬영 로그(직접 촬영 / EXIF 원본 / 일반 첨부) + 경량 압축·스탬프 합성 컴포넌트
+ 
++import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
++import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
++import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded';
+ import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
+ import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
+-import { Alert, Box, Button, IconButton, Stack, Typography } from '@mui/material';
++import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
++import {
++  Alert,
++  Box,
++  Button,
++  Chip,
++  CircularProgress,
++  Dialog,
++  DialogContent,
++  DialogTitle,
++  FormControlLabel,
++  IconButton,
++  Stack,
++  Switch,
++  Typography,
++} from '@mui/material';
+ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
++import type { ReportPhoto, ReportPhotoSource } from '../../../../shared/types';
++import { reverseGeocodeKo } from '../../utils/locationPlatform';
++import {
++  MAX_PHOTOS,
++  MAX_PHOTO_SIZE_MB,
++  PHOTO_SOURCE_BADGE_STYLE,
++  extractJpegExif,
++  formatCoords,
++  formatPhotoDateKst,
++  generateDemoFieldSample,
++  getCurrentPositionOptional,
++  hasValidCoords,
++  readFileAsDataUrl,
++  renderPhotoDataUrl,
++} from './photoMeta';
+ 
+-const MAX_PHOTOS = 3;
+-const MAX_SIZE_MB = 10;
++type InternalPhotoEntry = {
++  id: number;
++  rawDataUrl: string;
++  photo: ReportPhoto;
++};
+ 
+-type Photo = { id: number; file: File; url: string };
++export type PhotoLocationPayload = {
++  lat: number;
++  lng: number;
++  address?: string;
++  forceOverwrite?: boolean;
++};
+ 
+-export function ReportPhotoField() {
+-  const [photos, setPhotos] = useState<Photo[]>([]);
++type ReportPhotoFieldProps = {
++  photos: ReportPhoto[];
++  onChange: (photos: ReportPhoto[]) => void;
++  currentCoords?: { lat: number; lng: number };
++  currentAddress?: string;
++  onLocationFromPhoto?: (location: PhotoLocationPayload) => void;
++};
++
++export function ReportPhotoField({
++  photos,
++  onChange,
++  currentCoords,
++  currentAddress,
++  onLocationFromPhoto,
++}: ReportPhotoFieldProps) {
++  const [entries, setEntries] = useState<InternalPhotoEntry[]>([]);
++  const [watermarkEnabled, setWatermarkEnabled] = useState(true);
++  const [busy, setBusy] = useState(false);
+   const [error, setError] = useState<string | null>(null);
++  const [previewPhoto, setPreviewPhoto] = useState<ReportPhoto | null>(null);
++
+   const cameraInput = useRef<HTMLInputElement>(null);
+   const albumInput = useRef<HTMLInputElement>(null);
+   const nextId = useRef(1);
+-  const photosRef = useRef(photos);
+-  photosRef.current = photos;
++  const entriesRef = useRef(entries);
++  entriesRef.current = entries;
+ 
+-  // 화면을 떠날 때 미리보기용 주소를 정리한다 (메모리 누수 방지).
+-  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
++  // 부모 폼이 초기화되면 내부 원본 캐시도 비운다
++  useEffect(() => {
++    if (photos.length === 0 && entriesRef.current.length > 0) {
++      setEntries([]);
++    }
++  }, [photos.length]);
+ 
+-  const addFiles = (e: ChangeEvent<HTMLInputElement>) => {
+-    const files = Array.from(e.target.files ?? []);
+-    e.target.value = ''; // 같은 사진을 다시 골라도 onChange가 동작하도록 비운다
++  const commitEntries = (next: InternalPhotoEntry[]) => {
++    setEntries(next);
++    onChange(next.map((item) => item.photo));
++  };
++
++  const handleToggleWatermark = async (checked: boolean) => {
++    setWatermarkEnabled(checked);
++    const current = entriesRef.current;
++    if (current.length === 0) return;
++
++    setBusy(true);
++    try {
++      const rerendered = await Promise.all(
++        current.map(async (entry) => {
++          const nextDataUrl = await renderPhotoDataUrl(entry.rawDataUrl, {
++            watermark: checked,
++            takenAt: entry.photo.takenAt,
++            lat: entry.photo.lat,
++            lng: entry.photo.lng,
++            address: entry.photo.address,
++            source: entry.photo.source,
++          });
++          return {
++            ...entry,
++            photo: {
++              ...entry.photo,
++              dataUrl: nextDataUrl,
++              watermarked: checked,
++            },
++          };
++        }),
++      );
++      commitEntries(rerendered);
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  const notifyLocation = (
++    lat: number,
++    lng: number,
++    explicitAddress?: string,
++    forceOverwrite = false,
++  ) => {
++    if (!onLocationFromPhoto) return;
++    onLocationFromPhoto({
++      lat,
++      lng,
++      ...(explicitAddress?.trim() ? { address: explicitAddress.trim() } : {}),
++      ...(forceOverwrite ? { forceOverwrite: true } : {}),
++    });
++  };
++
++  const processFiles = async (files: File[], mode: 'camera' | 'album') => {
+     if (files.length === 0) return;
+ 
+-    const room = MAX_PHOTOS - photos.length;
++    const room = MAX_PHOTOS - entriesRef.current.length;
+     const images = files.filter((f) => f.type.startsWith('image/'));
+-    const small = images.filter((f) => f.size <= MAX_SIZE_MB * 1024 * 1024);
++    const small = images.filter((f) => f.size <= MAX_PHOTO_SIZE_MB * 1024 * 1024);
+     const accepted = small.slice(0, Math.max(0, room));
+ 
+     if (images.length < files.length) setError('사진 파일만 올릴 수 있어요.');
+-    else if (small.length < images.length) setError(`사진 한 장은 ${MAX_SIZE_MB}MB 이하만 올릴 수 있어요.`);
++    else if (small.length < images.length) setError(`사진 한 장은 ${MAX_PHOTO_SIZE_MB}MB 이하만 올릴 수 있어요.`);
+     else if (accepted.length < small.length) setError(`사진은 최대 ${MAX_PHOTOS}장까지 올릴 수 있어요.`);
+     else setError(null);
+ 
+-    setPhotos((prev) => [
+-      ...prev,
+-      ...accepted.map((file) => ({ id: nextId.current++, file, url: URL.createObjectURL(file) })),
+-    ]);
++    if (accepted.length === 0) return;
++
++    setBusy(true);
++    try {
++      const liveGps =
++        mode === 'camera'
++          ? (await getCurrentPositionOptional()) ??
++            (hasValidCoords(currentCoords?.lat, currentCoords?.lng) ? currentCoords! : null)
++          : null;
++
++      // 카메라 실시간 GPS 좌표가 확보됐고 주소가 비어 있으면 스탬프·콜백 전에 역지오코딩을 먼저 수행
++      let cameraResolvedAddress = currentAddress?.trim() || undefined;
++      if (mode === 'camera' && liveGps && hasValidCoords(liveGps.lat, liveGps.lng) && !cameraResolvedAddress) {
++        const resolved = await reverseGeocodeKo(liveGps.lat, liveGps.lng);
++        if (resolved?.trim()) {
++          cameraResolvedAddress = resolved.trim();
++        }
++      }
++
++      const added: InternalPhotoEntry[] = [];
++      let detectedLocation: PhotoLocationPayload | null = null;
++
++      for (const file of accepted) {
++        const rawDataUrl = await readFileAsDataUrl(file);
++        let takenAt: string;
++        let lat: number | undefined;
++        let lng: number | undefined;
++        let address: string | undefined;
++        let source: ReportPhotoSource;
++
++        if (mode === 'camera') {
++          source = 'camera';
++          takenAt = new Date().toISOString();
++          if (liveGps && hasValidCoords(liveGps.lat, liveGps.lng)) {
++            lat = liveGps.lat;
++            lng = liveGps.lng;
++            address = cameraResolvedAddress;
++          }
++        } else {
++          const exif = await extractJpegExif(file);
++          const hasExifGps = hasValidCoords(exif.lat, exif.lng);
++          if (exif.takenAt || hasExifGps) {
++            source = 'exif';
++            takenAt = exif.takenAt ?? new Date(file.lastModified || Date.now()).toISOString();
++            if (hasExifGps) {
++              lat = exif.lat;
++              lng = exif.lng;
++              const resolved = await reverseGeocodeKo(lat!, lng!);
++              if (resolved?.trim()) {
++                address = resolved.trim();
++              }
++            }
++          } else {
++            // 위치 정보 없는 일반 앨범 사진은 억지 좌표를 넣지 않고 투명하게 구분한다
++            source = 'manual';
++            takenAt = new Date(file.lastModified || Date.now()).toISOString();
++          }
++        }
++
++        const dataUrl = await renderPhotoDataUrl(rawDataUrl, {
++          watermark: watermarkEnabled,
++          takenAt,
++          lat,
++          lng,
++          address,
++          source,
++        });
++
++        const photo: ReportPhoto = {
++          dataUrl,
++          fileName: file.name,
++          takenAt,
++          ...(hasValidCoords(lat, lng) ? { lat, lng } : {}),
++          ...(address ? { address } : {}),
++          source,
++          watermarked: watermarkEnabled,
++        };
++
++        added.push({ id: nextId.current++, rawDataUrl, photo });
++
++        if (!detectedLocation && hasValidCoords(lat, lng)) {
++          detectedLocation = { lat: lat!, lng: lng!, address };
++        }
++      }
++
++      commitEntries([...entriesRef.current, ...added]);
++
++      if (detectedLocation) {
++        notifyLocation(detectedLocation.lat, detectedLocation.lng, detectedLocation.address);
++      }
++    } catch {
++      setError('사진을 처리하는 중 문제가 생겼어요. 다른 사진으로 다시 시도해 주세요.');
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  const handleFileChange = (mode: 'camera' | 'album') => (e: ChangeEvent<HTMLInputElement>) => {
++    const files = Array.from(e.target.files ?? []);
++    e.target.value = ''; // 같은 사진을 다시 골라도 onChange가 동작하도록 비운다
++    void processFiles(files, mode);
++  };
++
++  const handleAddDemoSample = async () => {
++    if (entriesRef.current.length >= MAX_PHOTOS) {
++      setError(`사진은 최대 ${MAX_PHOTOS}장까지 올릴 수 있어요.`);
++      return;
++    }
++    setError(null);
++    setBusy(true);
++    try {
++      const sample = await generateDemoFieldSample({
++        watermark: watermarkEnabled,
++      });
++      commitEntries([
++        ...entriesRef.current,
++        { id: nextId.current++, rawDataUrl: sample.rawDataUrl, photo: sample.photo },
++      ]);
++      if (hasValidCoords(sample.photo.lat, sample.photo.lng)) {
++        notifyLocation(sample.photo.lat!, sample.photo.lng!, sample.photo.address);
++      }
++    } catch {
++      setError('시연용 샘플 사진을 생성하지 못했어요.');
++    } finally {
++      setBusy(false);
++    }
+   };
+ 
+   const remove = (id: number) => {
+-    setPhotos((prev) => {
+-      const target = prev.find((p) => p.id === id);
+-      if (target) URL.revokeObjectURL(target.url);
+-      return prev.filter((p) => p.id !== id);
+-    });
++    commitEntries(entriesRef.current.filter((item) => item.id !== id));
+     setError(null);
+   };
+ 
+-  const full = photos.length >= MAX_PHOTOS;
++  const full = entries.length >= MAX_PHOTOS;
+ 
+   return (
+     <Box>
+-      <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
+-        사진 (선택, 최대 {MAX_PHOTOS}장)
+-      </Typography>
++      <Stack
++        direction={{ xs: 'column', sm: 'row' }}
++        spacing={1}
++        sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' }, mb: 1 }}
++      >
++        <Typography variant="body2" sx={{ fontWeight: 600 }}>
++          사진 (선택, 최대 {MAX_PHOTOS}장)
++        </Typography>
++        <FormControlLabel
++          control={
++            <Switch
++              size="small"
++              checked={watermarkEnabled}
++              onChange={(e) => void handleToggleWatermark(e.target.checked)}
++              disabled={busy}
++            />
++          }
++          label={
++            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
++              사진 하단에 촬영 시각·위치 스탬프 합성
++            </Typography>
++          }
++          sx={{ m: 0 }}
++        />
++      </Stack>
+ 
+       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+         <Button
++          type="button"
+           variant="outlined"
+           startIcon={<PhotoCameraOutlinedIcon />}
+           onClick={() => cameraInput.current?.click()}
+-          disabled={full}
++          disabled={full || busy}
+         >
+           사진 찍기
+         </Button>
+         <Button
++          type="button"
+           variant="outlined"
+           startIcon={<PhotoLibraryOutlinedIcon />}
+           onClick={() => albumInput.current?.click()}
+-          disabled={full}
++          disabled={full || busy}
+         >
+           앨범에서 고르기
+         </Button>
++        <Button
++          type="button"
++          variant="outlined"
++          color="secondary"
++          startIcon={busy ? <CircularProgress size={16} /> : <ScienceOutlinedIcon />}
++          onClick={() => void handleAddDemoSample()}
++          disabled={full || busy}
++        >
++          PC 시연용 현장촬영 샘플 추가
++        </Button>
+       </Stack>
+ 
+       {/* capture: 휴대폰에서는 카메라가 바로 열린다. PC에서는 파일 선택 창이 열린다. */}
+-      <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={addFiles} />
+-      <input ref={albumInput} type="file" accept="image/*" multiple hidden onChange={addFiles} />
+-
+-      {photos.length > 0 && (
+-        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', mt: 1.5 }}>
+-          {photos.map((photo, index) => (
+-            <Box
+-              key={photo.id}
+-              sx={{
+-                position: 'relative',
+-                width: 96,
+-                height: 96,
+-                borderRadius: 2,
+-                overflow: 'hidden',
+-                border: '1px solid',
+-                borderColor: 'divider',
+-              }}
+-            >
++      <input
++        ref={cameraInput}
++        type="file"
++        accept="image/*"
++        capture="environment"
++        hidden
++        onChange={handleFileChange('camera')}
++      />
++      <input
++        ref={albumInput}
++        type="file"
++        accept="image/*"
++        multiple
++        hidden
++        onChange={handleFileChange('album')}
++      />
++
++      {entries.length > 0 && (
++        <Box
++          sx={{
++            mt: 1.5,
++            display: 'grid',
++            gridTemplateColumns: {
++              xs: '1fr',
++              sm: 'repeat(3, minmax(0, 1fr))',
++            },
++            gap: 1.5,
++          }}
++        >
++          {entries.map((entry, index) => {
++            const badge = PHOTO_SOURCE_BADGE_STYLE[entry.photo.source];
++            const hasCoords = hasValidCoords(entry.photo.lat, entry.photo.lng);
++            const isApplied =
++              hasCoords &&
++              hasValidCoords(currentCoords?.lat, currentCoords?.lng) &&
++              Math.abs(entry.photo.lat! - currentCoords!.lat) < 0.0001 &&
++              Math.abs(entry.photo.lng! - currentCoords!.lng) < 0.0001;
++            return (
+               <Box
+-                component="img"
+-                src={photo.url}
+-                alt={`첨부 사진 ${index + 1}`}
+-                sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+-              />
+-              <IconButton
+-                size="small"
+-                aria-label={`첨부 사진 ${index + 1} 삭제`}
+-                onClick={() => remove(photo.id)}
++                key={entry.id}
+                 sx={{
+-                  position: 'absolute',
+-                  top: 4,
+-                  right: 4,
+-                  p: 0.25,
+-                  bgcolor: 'rgba(15, 23, 42, 0.6)',
+-                  color: '#FFFFFF',
+-                  '&:hover': { bgcolor: 'rgba(15, 23, 42, 0.8)' },
++                  borderRadius: 2,
++                  overflow: 'hidden',
++                  border: '1px solid',
++                  borderColor: 'divider',
++                  bgcolor: 'background.paper',
+                 }}
+               >
+-                <CloseRoundedIcon fontSize="small" />
+-              </IconButton>
+-            </Box>
+-          ))}
+-        </Stack>
++                <Box sx={{ position: 'relative', aspectRatio: '4 / 3', bgcolor: 'background.default' }}>
++                  <Box
++                    component="img"
++                    src={entry.photo.dataUrl}
++                    alt={`첨부 사진 ${index + 1}`}
++                    onClick={() => setPreviewPhoto(entry.photo)}
++                    sx={{
++                      width: '100%',
++                      height: '100%',
++                      objectFit: 'cover',
++                      display: 'block',
++                      cursor: 'pointer',
++                    }}
++                  />
++                  <IconButton
++                    size="small"
++                    aria-label={`첨부 사진 ${index + 1} 삭제`}
++                    onClick={() => remove(entry.id)}
++                    sx={{
++                      position: 'absolute',
++                      top: 6,
++                      right: 6,
++                      p: 0.35,
++                      bgcolor: 'rgba(15, 23, 42, 0.65)',
++                      color: '#FFFFFF',
++                      '&:hover': { bgcolor: 'rgba(15, 23, 42, 0.85)' },
++                    }}
++                  >
++                    <CloseRoundedIcon fontSize="small" />
++                  </IconButton>
++                </Box>
++
++                <Stack spacing={0.5} sx={{ p: 1.25 }}>
++                  <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
++                    <Chip
++                      label={badge.shortLabel}
++                      size="small"
++                      sx={{
++                        height: 22,
++                        fontSize: '0.7rem',
++                        fontWeight: 700,
++                        bgcolor: badge.bg,
++                        color: badge.color,
++                      }}
++                    />
++                    {entry.photo.watermarked && (
++                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
++                        스탬프됨
++                      </Typography>
++                    )}
++                  </Stack>
++
++                  <Typography
++                    variant="caption"
++                    color="text.primary"
++                    sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}
++                  >
++                    {formatPhotoDateKst(entry.photo.takenAt)} KST
++                  </Typography>
++
++                  <Stack direction="row" spacing={0.4} sx={{ alignItems: 'center', minWidth: 0 }}>
++                    <LocationOnOutlinedIcon
++                      sx={{
++                        fontSize: 13,
++                        color: hasCoords ? 'primary.main' : 'text.disabled',
++                        flexShrink: 0,
++                      }}
++                    />
++                    <Typography
++                      variant="caption"
++                      color={hasCoords ? 'text.secondary' : 'text.disabled'}
++                      noWrap
++                      sx={{ fontVariantNumeric: 'tabular-nums' }}
++                    >
++                      {hasCoords ? formatCoords(entry.photo.lat!, entry.photo.lng!) : '위치 미포함'}
++                    </Typography>
++                  </Stack>
++
++                  {hasCoords && onLocationFromPhoto && (
++                    <Button
++                      type="button"
++                      size="small"
++                      variant={isApplied ? 'text' : 'outlined'}
++                      disabled={isApplied}
++                      startIcon={
++                        isApplied ? (
++                          <CheckRoundedIcon sx={{ fontSize: 14 }} />
++                        ) : (
++                          <MyLocationRoundedIcon sx={{ fontSize: 14 }} />
++                        )
++                      }
++                      onClick={() =>
++                        notifyLocation(entry.photo.lat!, entry.photo.lng!, entry.photo.address, true)
++                      }
++                      sx={{
++                        mt: 0.5,
++                        py: 0.25,
++                        px: 1,
++                        fontSize: '0.72rem',
++                        justifyContent: 'center',
++                        ...(isApplied
++                          ? {
++                              bgcolor: 'primary.light',
++                              '&.Mui-disabled': {
++                                color: 'primary.dark',
++                                bgcolor: 'primary.light',
++                              },
++                            }
++                          : {}),
++                      }}
++                    >
++                      {isApplied ? '제보 위치 적용됨' : '제보 위치로 적용'}
++                    </Button>
++                  )}
++                </Stack>
++              </Box>
++            );
++          })}
++        </Box>
+       )}
+ 
+       {error && (
+@@ -142,10 +522,38 @@ export function ReportPhotoField() {
+         </Alert>
+       )}
+ 
+-      {/* 완성된 기능처럼 보이지 않도록 아직 전송되지 않는다는 점을 알린다 (design-guide 9장). */}
+-      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+-        사진 전송은 준비 중이라, 지금은 사진이 담당자에게 전달되지 않아요.
++      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
++        직접 촬영 시 현재 시각·GPS를, 앨범 사진은 EXIF 원본 메타를 자동 확인하며 긴 변 960px 이하로 압축해 담당자에게 함께 전달해요.
+       </Typography>
++
++      {/* 첨부 사진 미리보기 확대 모달 */}
++      <Dialog open={previewPhoto !== null} onClose={() => setPreviewPhoto(null)} maxWidth="md" fullWidth>
++        {previewPhoto && (
++          <>
++            <DialogTitle
++              sx={{
++                display: 'flex',
++                justifyContent: 'space-between',
++                alignItems: 'center',
++                py: 1.5,
++              }}
++            >
++              {previewPhoto.fileName || '첨부 사진 미리보기'}
++              <IconButton aria-label="미리보기 닫기" size="small" onClick={() => setPreviewPhoto(null)}>
++                <CloseRoundedIcon />
++              </IconButton>
++            </DialogTitle>
++            <DialogContent dividers sx={{ textAlign: 'center', bgcolor: 'background.default' }}>
++              <Box
++                component="img"
++                src={previewPhoto.dataUrl}
++                alt="첨부 사진 확대"
++                sx={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 1 }}
++              />
++            </DialogContent>
++          </>
++        )}
++      </Dialog>
+     </Box>
+   );
+ }
+diff --git a/client/src/pages/citizen/disposalGuide.ts b/client/src/pages/citizen/disposalGuide.ts
+new file mode 100644
+index 0000000..2d2b8ab
+--- /dev/null
++++ b/client/src/pages/citizen/disposalGuide.ts
+@@ -0,0 +1,298 @@
++// 품목 6개 고정 필드(name, category, howTo, caution, isCommonMistake)만으로
++// 1초 결론 배너 · 4원칙 행동 스텝 · 번호형 단계 · 주의 포인트 분류를 파생하는 순수 유틸
++
++import type { Item } from '../../../../shared/types';
++
++export type DisposalTone = 'recycle' | 'general' | 'food' | 'bulky' | 'hazard' | 'special';
++
++export type DisposalSummary = {
++  headline: string;
++  subBadge: string;
++  shortHint: string;
++  tone: DisposalTone;
++};
++
++export type ActionStepKey = 'empty' | 'rinse' | 'separate' | 'dispose';
++
++export type ActionStep = {
++  key: ActionStepKey;
++  label: string;
++  active: boolean;
++};
++
++export type CautionInfo = {
++  hasDistrictDiff: boolean;
++  hasProhibition: boolean;
++  bullets: string[];
++};
++
++export const DISPOSAL_TONE_STYLE: Record<
++  DisposalTone,
++  { bg: string; border: string; color: string; badgeBg: string }
++> = {
++  recycle: { bg: '#ECFDF5', border: '#059669', color: '#047857', badgeBg: '#D1FAE5' },
++  general: { bg: '#F1F5F9', border: '#64748B', color: '#334155', badgeBg: '#E2E8F0' },
++  food: { bg: '#FEFCE8', border: '#CA8A04', color: '#854D0E', badgeBg: '#FEF08A' },
++  bulky: { bg: '#FFF7ED', border: '#EA580C', color: '#9A3412', badgeBg: '#FFEDD5' },
++  hazard: { bg: '#FEF2F2', border: '#DC2626', color: '#991B1B', badgeBg: '#FEE2E2' },
++  special: { bg: '#EFF6FF', border: '#2563EB', color: '#1D4ED8', badgeBg: '#DBEAFE' },
++};
++
++/** 43종 전 품목 대상 1초 결론 및 목록 1줄 힌트 파생 */
++export function getDisposalSummary(item: Item): DisposalSummary {
++  const name = item.name;
++  const cat = item.category;
++  const howTo = item.howTo;
++  const combined = `${name} ${howTo}`;
++
++  if (name.includes('아이스팩') && howTo.includes('물') && howTo.includes('젤')) {
++    return {
++      headline: '재질 구분 필수 · 젤은 종량제봉투 / 물은 비닐류',
++      subBadge: '재질 확인',
++      shortHint: '젤=종량제 · 물=비닐류',
++      tone: 'special',
++    };
++  }
++
++  if (name.includes('폐전구') && combined.includes('LED') && combined.includes('백열')) {
++    return {
++      headline: 'LED는 폐형광등 수거함 · 백열전구는 종량제봉투',
++      subBadge: '종류별 구분',
++      shortHint: 'LED=수거함 · 백열=종량제',
++      tone: 'hazard',
++    };
++  }
++
++  if (name.includes('치약') && name.includes('튜브') && howTo.includes('펌프') && howTo.includes('종량제')) {
++    return {
++      headline: '본체·뚜껑은 플라스틱 · 펌프/복합 튜브는 종량제봉투',
++      subBadge: '부속 분리',
++      shortHint: '본체=플라스틱 · 펌프=종량제',
++      tone: 'special',
++    };
++  }
++
++  if (name.includes('폐의약품')) {
++    return {
++      headline: '약국·보건소·행정복지센터 폐의약품 전용 수거함',
++      subBadge: '유해폐기물',
++      shortHint: '약국·보건소 수거함',
++      tone: 'hazard',
++    };
++  }
++
++  if (cat === '생활계 유해폐기물') {
++    return {
++      headline: '행정복지센터·구청 유해폐기물 전용 수거함',
++      subBadge: '유해폐기물',
++      shortHint: '유해폐기물 수거함',
++      tone: 'hazard',
++    };
++  }
++
++  if (cat === '전지·조명') {
++    const shortHint = name.includes('건전지')
++      ? '폐건전지 전용 수거함'
++      : name.includes('형광등')
++        ? '폐형광등 전용 수거함'
++        : '전용 수거함 배출';
++    return {
++      headline: '지정 전용 수거함 (행정복지센터·대리점 등)',
++      subBadge: '전용 수거함',
++      shortHint,
++      tone: 'hazard',
++    };
++  }
++
++  if (cat === '대형폐기물') {
++    return {
++      headline: '구청 대형폐기물 신고 후 스티커(납부필증) 부착',
++      subBadge: '사전 신고',
++      shortHint: '대형폐기물 신고 배출',
++      tone: 'bulky',
++    };
++  }
++
++  if (cat === '공사장 생활폐기물') {
++    return {
++      headline: '불연성 특수규격 마대(PP마대) 구입 후 배출',
++      subBadge: '특수규격 마대',
++      shortHint: '불연성 마대(PP마대)',
++      tone: 'bulky',
++    };
++  }
++
++  if (cat === '가전' && (howTo.includes('무상 회수') || howTo.includes('방문수거'))) {
++    return {
++      headline: '무상 방문수거(1599-0903) 또는 대형폐기물 신고',
++      subBadge: '무상 방문수거',
++      shortHint: '방문수거(1599-0903)',
++      tone: 'bulky',
++    };
++  }
++
++  if (name.includes('소형가전')) {
++    return {
++      headline: '지자체 소형가전 전용 수거함',
++      subBadge: '전용 수거함',
++      shortHint: '소형가전 전용 수거함',
++      tone: 'recycle',
++    };
++  }
++
++  if (name.includes('종이팩') || howTo.includes('종이팩 전용')) {
++    return {
++      headline: '종이팩 전용 수거함 (없으면 끈으로 묶어 배출)',
++      subBadge: '별도 배출',
++      shortHint: '종이팩 전용 수거함',
++      tone: 'recycle',
++    };
++  }
++
++  if (name.includes('투명 페트병')) {
++    return {
++      headline: '투명 페트병 전용 분리배출 (별도 봉투)',
++      subBadge: '별도 배출',
++      shortHint: '투명 페트병 전용 배출',
++      tone: 'recycle',
++    };
++  }
++
++  if (name.includes('헌옷')) {
++    return {
++      headline: '의류 전용 수거함 또는 문전수거',
++      subBadge: '전용 수거함',
++      shortHint: '의류 전용 수거함',
++      tone: 'recycle',
++    };
++  }
++
++  if (name.includes('폐식용유')) {
++    return {
++      headline: '폐식용유 전용 수거함',
++      subBadge: '전용 수거함',
++      shortHint: '폐식용유 전용 수거함',
++      tone: 'recycle',
++    };
++  }
++
++  if (name.includes('타이어') || howTo.includes('역회수')) {
++    return {
++      headline: '정비업소·판매소 등 역회수 경로',
++      subBadge: '역회수 배출',
++      shortHint: '정비업소·역회수 배출',
++      tone: 'special',
++    };
++  }
++
++  if (name.includes('연탄재') || cat === '기타') {
++    return {
++      headline: '완전히 식힌 뒤 투명 비닐봉투에 별도 배출',
++      subBadge: '화재 주의',
++      shortHint: '냉각 후 투명 봉투',
++      tone: 'special',
++    };
++  }
++
++  if (cat === '음식물') {
++    return {
++      headline: '물기·이물질 제거 후 음식물쓰레기 전용 용기',
++      subBadge: '음식물류',
++      shortHint: '음식물 전용 용기',
++      tone: 'food',
++    };
++  }
++
++  if (cat === '일반쓰레기' && howTo.includes('특수규격 마대')) {
++    return {
++      headline: '종량제봉투 또는 특수규격 마대 (거주 구청 확인)',
++      subBadge: '구청별 상이',
++      shortHint: '종량제 · PP마대',
++      tone: 'general',
++    };
++  }
++
++  if (cat === '일반쓰레기' || howTo.includes('종량제봉투')) {
++    return {
++      headline: '종량제봉투 (일반쓰레기)',
++      subBadge: '일반쓰레기',
++      shortHint: '종량제봉투',
++      tone: 'general',
++    };
++  }
++
++  return {
++    headline: `${cat} 재활용 분리배출`,
++    subBadge: '재활용',
++    shortHint: `${cat} 분리배출`,
++    tone: 'recycle',
++  };
++}
++
++/** 대전시 4원칙 기반 행동 아이콘 스텝 파생 */
++export function getActionSteps(item: Item): ActionStep[] {
++  const text = `${item.howTo} ${item.caution}`;
++  const hasEmpty = /비우|물기|제거|빼|식힌|소화/.test(text);
++  const hasRinse = /헹구|헹궈|세척|씻|이물질/.test(text);
++  const hasSeparate = /떼고|떼어|분리|제거|스프링|라벨|뚜껑|자르지/.test(text);
++
++  let disposeLabel = '전용 배출';
++  if (item.category === '대형폐기물' || item.howTo.includes('방문수거')) {
++    disposeLabel = '신고 배출';
++  } else if (item.category === '일반쓰레기' && !item.name.includes('아이스팩')) {
++    disposeLabel = '종량제 배출';
++  }
++
++  return [
++    { key: 'empty', label: '비우기', active: hasEmpty },
++    { key: 'rinse', label: '헹구기', active: hasRinse },
++    { key: 'separate', label: '분리하기', active: hasSeparate },
++    { key: 'dispose', label: disposeLabel, active: true },
++  ];
++}
++
++/** 마침표 기준으로 안내 문장을 자연스러운 1~3개 단계 배열로 분리 */
++export function splitSteps(text: string): string[] {
++  const trimmed = text.trim();
++  if (!trimmed) return [];
++
++  const parts: string[] = [];
++  let current = '';
++  let parenDepth = 0;
++
++  for (let i = 0; i < trimmed.length; i++) {
++    const ch = trimmed[i];
++    if (ch === '(') parenDepth++;
++    if (ch === ')' && parenDepth > 0) parenDepth--;
++    current += ch;
++
++    if (ch === '.' && parenDepth === 0) {
++      const next = trimmed[i + 1];
++      if (!next || /\s/.test(next)) {
++        const cleaned = current.trim();
++        if (cleaned) parts.push(cleaned);
++        current = '';
++      }
++    }
++  }
++
++  const tail = current.trim();
++  if (tail) parts.push(tail);
++
++  if (parts.length <= 3) return parts;
++  return [...parts.slice(0, 2), parts.slice(2).join(' ')];
++}
++
++/** 주의사항 문장에서 구청별 기준 차이 및 금지/위험 여부 분류 */
++export function parseCautionInfo(caution: string): CautionInfo {
++  const trimmed = caution.trim();
++  const hasDistrictDiff = /구청|조례|유성구|서구|중구|대덕구|동구/.test(trimmed);
++  const hasProhibition = /불가|안 됨|아님|않기|말 것|금지|없음|고장|위험/.test(trimmed);
++  const bullets = splitSteps(trimmed);
++
++  return {
++    hasDistrictDiff,
++    hasProhibition,
++    bullets: bullets.length > 0 ? bullets : trimmed ? [trimmed] : [],
++  };
++}
+diff --git a/client/src/pages/citizen/myReportStorage.ts b/client/src/pages/citizen/myReportStorage.ts
+new file mode 100644
+index 0000000..bc7064a
+--- /dev/null
++++ b/client/src/pages/citizen/myReportStorage.ts
+@@ -0,0 +1,59 @@
++// 이 브라우저에서 접수한 제보 번호 자동 보관함 (localStorage, 최근 10건)
++
++export const MY_REPORT_STORAGE_KEY = 'bunrion_my_report_ids';
++export const MAX_SAVED_MY_REPORTS = 10;
++
++function normalizeIds(raw: unknown): number[] {
++  if (!Array.isArray(raw)) return [];
++  const seen = new Set<number>();
++  const result: number[] = [];
++  for (const value of raw) {
++    const num = typeof value === 'number' ? value : Number(value);
++    if (Number.isInteger(num) && num > 0 && !seen.has(num)) {
++      seen.add(num);
++      result.push(num);
++      if (result.length >= MAX_SAVED_MY_REPORTS) break;
++    }
++  }
++  return result;
++}
++
++function writeIds(ids: number[]): number[] {
++  const next = normalizeIds(ids);
++  try {
++    window.localStorage.setItem(MY_REPORT_STORAGE_KEY, JSON.stringify(next));
++  } catch {
++    // 시크릿 모드·저장 공간 부족 등에서는 메모리 흐름만 유지한다
++  }
++  return next;
++}
++
++/** 저장된 내 제보 번호 목록을 최신순으로 반환 */
++export function readMyReportIds(): number[] {
++  try {
++    const raw = window.localStorage.getItem(MY_REPORT_STORAGE_KEY);
++    if (!raw) return [];
++    return normalizeIds(JSON.parse(raw));
++  } catch {
++    return [];
++  }
++}
++
++/** 새로 접수한 제보 번호를 목록 맨 앞에 추가(중복 제거, 최대 10건) */
++export function saveMyReportId(id: number): number[] {
++  if (!Number.isInteger(id) || id <= 0) return readMyReportIds();
++  const current = readMyReportIds();
++  return writeIds([id, ...current.filter((item) => item !== id)]);
++}
++
++/** 보관함에서 특정 제보 번호 제거 */
++export function removeMyReportId(id: number): number[] {
++  return writeIds(readMyReportIds().filter((item) => item !== id));
++}
++
++/** 404 등으로 사라진 제보 번호 일괄 정리 */
++export function removeMyReportIds(idsToRemove: number[]): number[] {
++  if (idsToRemove.length === 0) return readMyReportIds();
++  const target = new Set(idsToRemove);
++  return writeIds(readMyReportIds().filter((item) => !target.has(item)));
++}
+diff --git a/client/src/pages/citizen/photoMeta.ts b/client/src/pages/citizen/photoMeta.ts
+new file mode 100644
+index 0000000..b73a7b3
+--- /dev/null
++++ b/client/src/pages/citizen/photoMeta.ts
+@@ -0,0 +1,528 @@
++// 시민 제보 사진 메타데이터(EXIF) 추출 · 경량 압축 · 시각/위치 스탬프 합성 유틸
++
++import type { ReportPhoto, ReportPhotoSource } from '../../../../shared/types';
++
++export const MAX_PHOTOS = 3;
++export const MAX_PHOTO_SIZE_MB = 10;
++export const MAX_LONG_EDGE = 960;
++export const JPEG_QUALITY = 0.78;
++
++export const DEMO_FIELD_COORDS = { lat: 36.3518, lng: 127.3862 };
++export const DEMO_FIELD_ADDRESS = '대전 서구 둔산로 100 (시청역 인근)';
++
++export const PHOTO_SOURCE_LABEL: Record<ReportPhotoSource, string> = {
++  camera: '현장 직접 촬영',
++  exif: 'EXIF 원본 확인',
++  manual: '파일 시각 · 위치 미포함',
++};
++
++export const PHOTO_SOURCE_BADGE_STYLE: Record<
++  ReportPhotoSource,
++  { bg: string; color: string; shortLabel: string }
++> = {
++  camera: { bg: '#ECFDF5', color: '#047857', shortLabel: '현장 직접 촬영' },
++  exif: { bg: '#EFF6FF', color: '#1D4ED8', shortLabel: 'EXIF 원본 확인' },
++  manual: { bg: '#F1F5F9', color: '#475569', shortLabel: '일반 첨부' },
++};
++
++export type ExifMetadata = {
++  takenAt?: string;
++  lat?: number;
++  lng?: number;
++};
++
++export type RenderPhotoOptions = {
++  watermark: boolean;
++  takenAt: string;
++  lat?: number;
++  lng?: number;
++  address?: string;
++  source: ReportPhotoSource;
++};
++
++const kstFormatter = new Intl.DateTimeFormat('ko-KR', {
++  timeZone: 'Asia/Seoul',
++  year: 'numeric',
++  month: '2-digit',
++  day: '2-digit',
++  hour: '2-digit',
++  minute: '2-digit',
++  hour12: false,
++});
++
++/** ISO 시각을 한국 표준시(YYYY-MM-DD HH:mm) 문자열로 변환 */
++export function formatPhotoDateKst(iso: string): string {
++  const date = new Date(iso);
++  if (Number.isNaN(date.getTime())) return iso;
++  const parts = kstFormatter.formatToParts(date);
++  const pick = (type: Intl.DateTimeFormatPartTypes) =>
++    parts.find((part) => part.type === type)?.value ?? '';
++  return `${pick('year')}-${pick('month')}-${pick('day')} ${pick('hour')}:${pick('minute')}`;
++}
++
++export function formatCoords(lat: number, lng: number): string {
++  return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
++}
++
++export function hasValidCoords(lat?: number, lng?: number): boolean {
++  return (
++    typeof lat === 'number' &&
++    Number.isFinite(lat) &&
++    lat >= -90 &&
++    lat <= 90 &&
++    typeof lng === 'number' &&
++    Number.isFinite(lng) &&
++    lng >= -180 &&
++    lng <= 180
++  );
++}
++
++/** 현재 위치 GPS 1회 조회 (실패·거부·타임아웃 시 null 반환) */
++export function getCurrentPositionOptional(
++  timeoutMs = 6000,
++): Promise<{ lat: number; lng: number } | null> {
++  if (typeof navigator === 'undefined' || !navigator.geolocation) {
++    return Promise.resolve(null);
++  }
++  return new Promise((resolve) => {
++    navigator.geolocation.getCurrentPosition(
++      (pos) => {
++        const lat = pos.coords.latitude;
++        const lng = pos.coords.longitude;
++        resolve(hasValidCoords(lat, lng) ? { lat, lng } : null);
++      },
++      () => resolve(null),
++      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30_000 },
++    );
++  });
++}
++
++// ---- 순수 TypeScript JPEG EXIF 파서 (ArrayBuffer / DataView) ----
++
++function readAscii(view: DataView, offset: number, length: number): string {
++  if (offset < 0 || length <= 0 || offset + length > view.byteLength) return '';
++  let out = '';
++  for (let i = 0; i < length; i++) {
++    const code = view.getUint8(offset + i);
++    if (code === 0) break;
++    out += String.fromCharCode(code);
++  }
++  return out;
++}
++
++function readExifStringValue(
++  view: DataView,
++  tiffStart: number,
++  entryOffset: number,
++  count: number,
++  littleEndian: boolean,
++): string {
++  if (count <= 0) return '';
++  const valueOffset =
++    count <= 4 ? entryOffset + 8 : tiffStart + view.getUint32(entryOffset + 8, littleEndian);
++  return readAscii(view, valueOffset, count).trim();
++}
++
++function readRational(
++  view: DataView,
++  offset: number,
++  littleEndian: boolean,
++): number | null {
++  if (offset < 0 || offset + 8 > view.byteLength) return null;
++  const num = view.getUint32(offset, littleEndian);
++  const den = view.getUint32(offset + 4, littleEndian);
++  if (den === 0) return null;
++  return num / den;
++}
++
++function readGpsCoordinate(
++  view: DataView,
++  tiffStart: number,
++  entryOffset: number,
++  count: number,
++  littleEndian: boolean,
++  ref: string,
++): number | undefined {
++  if (count < 3) return undefined;
++  const valueOffset = tiffStart + view.getUint32(entryOffset + 8, littleEndian);
++  const deg = readRational(view, valueOffset, littleEndian);
++  const min = readRational(view, valueOffset + 8, littleEndian);
++  const sec = readRational(view, valueOffset + 16, littleEndian);
++  if (deg === null || min === null || sec === null) return undefined;
++  let decimal = deg + min / 60 + sec / 3600;
++  if (!Number.isFinite(decimal)) return undefined;
++  if (ref === 'S' || ref === 'W') decimal = -decimal;
++  return decimal;
++}
++
++function parseExifDateString(raw: string): string | undefined {
++  const match = raw.match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/);
++  if (!match) return undefined;
++  const [, y, m, d, hh, mm, ss] = match;
++  if (y === '0000') return undefined;
++  // 국내 현장 사진 EXIF는 타임존 없는 KST(+09:00) 벽시계 시각으로 기록되는 것이 일반적
++  const parsed = new Date(`${y}-${m}-${d}T${hh}:${mm}:${ss}+09:00`);
++  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
++}
++
++function parseTiffExif(view: DataView, tiffStart: number): ExifMetadata {
++  if (tiffStart + 8 > view.byteLength) return {};
++  const byteOrder = view.getUint16(tiffStart, false);
++  const littleEndian = byteOrder === 0x4949;
++  if (!littleEndian && byteOrder !== 0x4d4d) return {};
++
++  const magic = view.getUint16(tiffStart + 2, littleEndian);
++  if (magic !== 0x002a) return {};
++
++  const ifd0Offset = view.getUint32(tiffStart + 4, littleEndian);
++  const ifd0Start = tiffStart + ifd0Offset;
++  if (ifd0Start + 2 > view.byteLength) return {};
++
++  let dateTimeFallback: string | undefined;
++  let dateTimeOriginal: string | undefined;
++  let dateTimeDigitized: string | undefined;
++  let exifIfdOffset: number | undefined;
++  let gpsIfdOffset: number | undefined;
++
++  const ifd0Count = view.getUint16(ifd0Start, littleEndian);
++  for (let i = 0; i < ifd0Count; i++) {
++    const entry = ifd0Start + 2 + i * 12;
++    if (entry + 12 > view.byteLength) break;
++    const tag = view.getUint16(entry, littleEndian);
++    const type = view.getUint16(entry + 2, littleEndian);
++    const count = view.getUint32(entry + 4, littleEndian);
++
++    if (tag === 0x0132 && type === 2) {
++      dateTimeFallback = parseExifDateString(
++        readExifStringValue(view, tiffStart, entry, count, littleEndian),
++      );
++    } else if (tag === 0x8769) {
++      exifIfdOffset = view.getUint32(entry + 8, littleEndian);
++    } else if (tag === 0x8825) {
++      gpsIfdOffset = view.getUint32(entry + 8, littleEndian);
++    }
++  }
++
++  if (exifIfdOffset !== undefined) {
++    const exifStart = tiffStart + exifIfdOffset;
++    if (exifStart + 2 <= view.byteLength) {
++      const count = view.getUint16(exifStart, littleEndian);
++      for (let i = 0; i < count; i++) {
++        const entry = exifStart + 2 + i * 12;
++        if (entry + 12 > view.byteLength) break;
++        const tag = view.getUint16(entry, littleEndian);
++        const type = view.getUint16(entry + 2, littleEndian);
++        const valCount = view.getUint32(entry + 4, littleEndian);
++        if (tag === 0x9003 && type === 2) {
++          dateTimeOriginal = parseExifDateString(
++            readExifStringValue(view, tiffStart, entry, valCount, littleEndian),
++          );
++        } else if (tag === 0x9004 && type === 2) {
++          dateTimeDigitized = parseExifDateString(
++            readExifStringValue(view, tiffStart, entry, valCount, littleEndian),
++          );
++        }
++      }
++    }
++  }
++
++  let lat: number | undefined;
++  let lng: number | undefined;
++
++  if (gpsIfdOffset !== undefined) {
++    const gpsStart = tiffStart + gpsIfdOffset;
++    if (gpsStart + 2 <= view.byteLength) {
++      let latRef = 'N';
++      let lngRef = 'E';
++      let latEntry: { offset: number; count: number } | undefined;
++      let lngEntry: { offset: number; count: number } | undefined;
++
++      const count = view.getUint16(gpsStart, littleEndian);
++      for (let i = 0; i < count; i++) {
++        const entry = gpsStart + 2 + i * 12;
++        if (entry + 12 > view.byteLength) break;
++        const tag = view.getUint16(entry, littleEndian);
++        const type = view.getUint16(entry + 2, littleEndian);
++        const valCount = view.getUint32(entry + 4, littleEndian);
++
++        if (tag === 0x0001 && type === 2) {
++          latRef = readExifStringValue(view, tiffStart, entry, valCount, littleEndian).toUpperCase() || 'N';
++        } else if (tag === 0x0003 && type === 2) {
++          lngRef = readExifStringValue(view, tiffStart, entry, valCount, littleEndian).toUpperCase() || 'E';
++        } else if (tag === 0x0002 && type === 5) {
++          latEntry = { offset: entry, count: valCount };
++        } else if (tag === 0x0004 && type === 5) {
++          lngEntry = { offset: entry, count: valCount };
++        }
++      }
++
++      if (latEntry) {
++        lat = readGpsCoordinate(view, tiffStart, latEntry.offset, latEntry.count, littleEndian, latRef);
++      }
++      if (lngEntry) {
++        lng = readGpsCoordinate(view, tiffStart, lngEntry.offset, lngEntry.count, littleEndian, lngRef);
++      }
++      if (!hasValidCoords(lat, lng) || (lat === 0 && lng === 0)) {
++        lat = undefined;
++        lng = undefined;
++      }
++    }
++  }
++
++  return {
++    takenAt: dateTimeOriginal ?? dateTimeDigitized ?? dateTimeFallback,
++    lat,
++    lng,
++  };
++}
++
++/** JPEG 파일에서 EXIF 촬영 시각·GPS 좌표 추출 (비JPEG·손상 파일은 빈 객체 반환) */
++export async function extractJpegExif(file: File): Promise<ExifMetadata> {
++  const isJpeg = file.type === 'image/jpeg' || /\.(jpe?g)$/i.test(file.name);
++  if (!isJpeg) return {};
++
++  try {
++    const buffer = await file.arrayBuffer();
++    const view = new DataView(buffer);
++    if (view.byteLength < 4 || view.getUint16(0, false) !== 0xffd8) {
++      return {};
++    }
++
++    let offset = 2;
++    while (offset + 4 <= view.byteLength) {
++      const marker = view.getUint16(offset, false);
++      offset += 2;
++      if (marker === 0xffda || marker === 0xffd9) break; // SOS / EOI
++      if (offset + 2 > view.byteLength) break;
++      const segmentLength = view.getUint16(offset, false);
++      if (segmentLength < 2 || offset + segmentLength > view.byteLength) break;
++
++      if (marker === 0xffe1 && segmentLength >= 8) {
++        const header = readAscii(view, offset + 2, 6);
++        if (header === 'Exif') {
++          return parseTiffExif(view, offset + 8);
++        }
++      }
++      offset += segmentLength;
++    }
++  } catch {
++    return {};
++  }
++
++  return {};
++}
++
++// ---- 이미지 읽기 · 경량 압축 · 스탬프 합성 ----
++
++export function readFileAsDataUrl(file: File): Promise<string> {
++  return new Promise((resolve, reject) => {
++    const reader = new FileReader();
++    reader.onload = () => resolve(String(reader.result ?? ''));
++    reader.onerror = () => reject(new Error('이미지 파일을 읽지 못했습니다.'));
++    reader.readAsDataURL(file);
++  });
++}
++
++function loadImage(src: string): Promise<HTMLImageElement> {
++  return new Promise((resolve, reject) => {
++    const img = new Image();
++    img.onload = () => resolve(img);
++    img.onerror = () => reject(new Error('이미지를 불러오지 못했습니다.'));
++    img.src = src;
++  });
++}
++
++function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
++  if (ctx.measureText(text).width <= maxWidth) return text;
++  let clipped = text;
++  while (clipped.length > 0 && ctx.measureText(`${clipped}…`).width > maxWidth) {
++    clipped = clipped.slice(0, -1);
++  }
++  return `${clipped}…`;
++}
++
++/** 원본 DataURL을 긴 변 최대 960px JPEG(0.78)로 압축하고 선택적으로 하단 스탬프를 합성 */
++export async function renderPhotoDataUrl(
++  sourceDataUrl: string,
++  options: RenderPhotoOptions,
++): Promise<string> {
++  const img = await loadImage(sourceDataUrl);
++  const srcW = img.naturalWidth || img.width || 960;
++  const srcH = img.naturalHeight || img.height || 640;
++
++  const scale = Math.min(1, MAX_LONG_EDGE / Math.max(srcW, srcH));
++  const width = Math.max(1, Math.round(srcW * scale));
++  const height = Math.max(1, Math.round(srcH * scale));
++
++  const canvas = document.createElement('canvas');
++  canvas.width = width;
++  canvas.height = height;
++  const ctx = canvas.getContext('2d');
++  if (!ctx) return sourceDataUrl;
++
++  ctx.fillStyle = '#FFFFFF';
++  ctx.fillRect(0, 0, width, height);
++  ctx.drawImage(img, 0, 0, width, height);
++
++  if (options.watermark) {
++    const fontSize = Math.max(13, Math.round(Math.min(width, height) * 0.032));
++    const padX = Math.max(12, Math.round(width * 0.025));
++    const padY = Math.max(8, Math.round(fontSize * 0.55));
++    const lineGap = Math.max(4, Math.round(fontSize * 0.35));
++    const barHeight = padY * 2 + fontSize * 2 + lineGap;
++    const barY = Math.max(0, height - barHeight);
++
++    ctx.fillStyle = 'rgba(15, 23, 42, 0.76)';
++    ctx.fillRect(0, barY, width, barHeight);
++
++    ctx.fillStyle = '#34D399';
++    ctx.fillRect(0, barY, 4, barHeight);
++
++    const maxTextWidth = Math.max(60, width - padX * 2);
++    const line1 = `[${PHOTO_SOURCE_LABEL[options.source]}] ${formatPhotoDateKst(options.takenAt)} KST`;
++    const coordText = hasValidCoords(options.lat, options.lng)
++      ? formatCoords(options.lat!, options.lng!)
++      : '';
++    const line2Parts = [options.address?.trim(), coordText].filter(Boolean);
++    const line2 = line2Parts.length > 0 ? line2Parts.join(' · ') : '위치 정보 미포함';
++
++    ctx.textBaseline = 'top';
++    ctx.font = `700 ${fontSize}px Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif`;
++    ctx.fillStyle = '#FFFFFF';
++    ctx.fillText(truncateText(ctx, line1, maxTextWidth), padX + 4, barY + padY);
++
++    ctx.font = `500 ${Math.max(12, fontSize - 1)}px Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif`;
++    ctx.fillStyle = '#E2E8F0';
++    ctx.fillText(
++      truncateText(ctx, line2, maxTextWidth),
++      padX + 4,
++      barY + padY + fontSize + lineGap,
++    );
++  }
++
++  return canvas.toDataURL('image/jpeg', JPEG_QUALITY);
++}
++
++/** PC 브라우저/자동 검증용 현장 촬영 샘플 이미지(Canvas) 생성 */
++export async function generateDemoFieldSample(options: {
++  watermark: boolean;
++  address?: string;
++}): Promise<{ rawDataUrl: string; photo: ReportPhoto }> {
++  const width = 960;
++  const height = 640;
++  const canvas = document.createElement('canvas');
++  canvas.width = width;
++  canvas.height = height;
++  const ctx = canvas.getContext('2d');
++
++  if (ctx) {
++    // 배경 하늘 + 건물 실루엣 + 보도블록(현장 안내용 그래픽)
++    const skyGrad = ctx.createLinearGradient(0, 0, 0, 340);
++    skyGrad.addColorStop(0, '#CBD5E1');
++    skyGrad.addColorStop(1, '#E2E8F0');
++    ctx.fillStyle = skyGrad;
++    ctx.fillRect(0, 0, width, 340);
++
++    // 원경 건물
++    ctx.fillStyle = '#94A3B8';
++    ctx.fillRect(40, 120, 140, 220);
++    ctx.fillRect(210, 80, 190, 260);
++    ctx.fillRect(580, 100, 170, 240);
++    ctx.fillRect(780, 140, 140, 200);
++
++    // 건물 창문 패턴
++    ctx.fillStyle = '#CBD5E1';
++    for (let r = 0; r < 4; r++) {
++      for (let c = 0; c < 3; c++) {
++        ctx.fillRect(235 + c * 52, 110 + r * 44, 34, 24);
++        ctx.fillRect(605 + c * 46, 130 + r * 40, 30, 22);
++      }
++    }
++
++    // 도로 & 연석
++    ctx.fillStyle = '#64748B';
++    ctx.fillRect(0, 340, width, 300);
++    ctx.fillStyle = '#475569';
++    ctx.fillRect(0, 340, width, 24);
++    ctx.fillStyle = '#94A3B8';
++    ctx.fillRect(0, 495, width, 16);
++
++    // 가로수 / 표지판 포인트
++    ctx.fillStyle = '#059669';
++    ctx.beginPath();
++    ctx.arc(135, 250, 56, 0, Math.PI * 2);
++    ctx.fill();
++    ctx.fillStyle = '#78350F';
++    ctx.fillRect(126, 290, 18, 65);
++
++    // 무단투기/오배출 현장 묘사 (박스 & 종량제 봉투 & 페트병)
++    // 박스
++    ctx.fillStyle = '#D97706';
++    ctx.fillRect(340, 345, 165, 125);
++    ctx.fillStyle = '#B45309';
++    ctx.fillRect(340, 345, 165, 26);
++    ctx.strokeStyle = '#92400E';
++    ctx.lineWidth = 3;
++    ctx.strokeRect(340, 345, 165, 125);
++
++    // 반투명 쓰레기 봉투
++    ctx.fillStyle = '#F8FAFC';
++    ctx.beginPath();
++    ctx.ellipse(545, 425, 68, 56, 0, 0, Math.PI * 2);
++    ctx.fill();
++    ctx.strokeStyle = '#94A3B8';
++    ctx.lineWidth = 3;
++    ctx.stroke();
++
++    // 봉투 매듭
++    ctx.fillStyle = '#E2E8F0';
++    ctx.beginPath();
++    ctx.moveTo(525, 372);
++    ctx.lineTo(545, 344);
++    ctx.lineTo(565, 372);
++    ctx.closePath();
++    ctx.fill();
++
++    // 페트병 실루엣
++    ctx.fillStyle = '#38BDF8';
++    ctx.fillRect(625, 428, 32, 48);
++    ctx.fillStyle = '#0284C7';
++    ctx.fillRect(634, 414, 14, 16);
++
++    // 상단 안내 배지
++    ctx.fillStyle = 'rgba(5, 150, 105, 0.92)';
++    ctx.fillRect(32, 28, 348, 48);
++    ctx.fillStyle = '#FFFFFF';
++    ctx.textBaseline = 'middle';
++    ctx.font = '700 22px Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif';
++    ctx.fillText('분리온 · PC 시연용 현장 샘플', 52, 52);
++  }
++
++  const rawDataUrl = canvas.toDataURL('image/jpeg', 0.9);
++  const takenAt = new Date().toISOString();
++  const address = options.address?.trim() || DEMO_FIELD_ADDRESS;
++  const source: ReportPhotoSource = 'camera';
++
++  const dataUrl = await renderPhotoDataUrl(rawDataUrl, {
++    watermark: options.watermark,
++    takenAt,
++    lat: DEMO_FIELD_COORDS.lat,
++    lng: DEMO_FIELD_COORDS.lng,
++    address,
++    source,
++  });
++
++  return {
++    rawDataUrl,
++    photo: {
++      dataUrl,
++      fileName: 'demo-field-sample.jpg',
++      takenAt,
++      lat: DEMO_FIELD_COORDS.lat,
++      lng: DEMO_FIELD_COORDS.lng,
++      address,
++      source,
++      watermarked: options.watermark,
++    },
++  };
++}
+diff --git a/client/src/pages/citizen/wasteTypes.ts b/client/src/pages/citizen/wasteTypes.ts
+index febf0c3..5503f39 100644
+--- a/client/src/pages/citizen/wasteTypes.ts
++++ b/client/src/pages/citizen/wasteTypes.ts
+@@ -28,6 +28,10 @@ const CATEGORY_TO_WASTE_TYPE: Record<string, WasteType> = {
+   '기타 자원': '재활용폐기물',
+   음식물: '음식물류폐기물',
+   '전지·조명': '생활계 유해폐기물',
++  대형폐기물: '대형폐기물',
++  '공사장 생활폐기물': '공사장 생활폐기물',
++  '생활계 유해폐기물': '생활계 유해폐기물',
++  기타: '기타',
+ };
+ 
+ export function wasteTypeOf(category: string): WasteType {
+diff --git a/client/src/utils/locationPlatform.ts b/client/src/utils/locationPlatform.ts
+new file mode 100644
+index 0000000..40f817b
+--- /dev/null
++++ b/client/src/utils/locationPlatform.ts
+@@ -0,0 +1,242 @@
++export type DaejeonDistrict = '서구' | '유성구' | '중구' | '대덕구' | '동구';
++
++export const DAEJEON_CENTER = { lat: 36.3504, lng: 127.3845 };
++
++const LEAFLET_CSS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
++const LEAFLET_JS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
++const DAUM_POSTCODE_JS_URL =
++  'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
++const NOMINATIM_BASE_URL = 'https://nominatim.openstreetmap.org';
++
++const DAEJEON_FALLBACK_COORDS: ReadonlyArray<{
++  keywords: readonly string[];
++  coords: { lat: number; lng: number };
++}> = [
++  { keywords: ['서구', '둔산'], coords: { lat: 36.3504, lng: 127.3845 } },
++  { keywords: ['유성구', '궁동', '봉명'], coords: { lat: 36.3622, lng: 127.3561 } },
++  { keywords: ['중구', '은행', '선화'], coords: { lat: 36.3256, lng: 127.4214 } },
++  { keywords: ['대덕구', '법동', '송촌'], coords: { lat: 36.3467, lng: 127.4357 } },
++  { keywords: ['동구', '가양', '용전'], coords: { lat: 36.3323, lng: 127.4342 } },
++];
++
++type WindowWithLocationLibs = Window & {
++  L?: any;
++  daum?: { Postcode?: any };
++};
++
++let leafletPromise: Promise<any> | null = null;
++let daumPostcodePromise: Promise<any> | null = null;
++
++function ensureStylesheet(href: string, id: string): void {
++  if (document.getElementById(id) || document.querySelector(`link[href="${href}"]`)) {
++    return;
++  }
++  const link = document.createElement('link');
++  link.id = id;
++  link.rel = 'stylesheet';
++  link.href = href;
++  document.head.appendChild(link);
++}
++
++function loadScriptOnce(src: string, id: string): Promise<void> {
++  const existing = document.getElementById(id) as HTMLScriptElement | null;
++  if (existing) {
++    if (existing.dataset.loaded === 'true') {
++      return Promise.resolve();
++    }
++    return new Promise((resolve, reject) => {
++      existing.addEventListener('load', () => resolve(), { once: true });
++      existing.addEventListener('error', () => reject(new Error(`스크립트 로드 실패: ${src}`)), {
++        once: true,
++      });
++    });
++  }
++
++  return new Promise((resolve, reject) => {
++    const script = document.createElement('script');
++    script.id = id;
++    script.src = src;
++    script.async = true;
++    script.onload = () => {
++      script.dataset.loaded = 'true';
++      resolve();
++    };
++    script.onerror = () => {
++      script.remove();
++      reject(new Error(`스크립트 로드 실패: ${src}`));
++    };
++    document.head.appendChild(script);
++  });
++}
++
++/** Leaflet 1.9.4 CSS/JS를 1회 동적 로드하고 window.L 반환 */
++export function ensureLeafletLoaded(): Promise<any> {
++  const win = window as WindowWithLocationLibs;
++  if (win.L) return Promise.resolve(win.L);
++  if (leafletPromise) return leafletPromise;
++
++  ensureStylesheet(LEAFLET_CSS_URL, 'bunrion-leaflet-css');
++  leafletPromise = loadScriptOnce(LEAFLET_JS_URL, 'bunrion-leaflet-js')
++    .then(() => {
++      if (!win.L) {
++        throw new Error('Leaflet(window.L) 초기화에 실패했습니다.');
++      }
++      return win.L;
++    })
++    .catch((err) => {
++      leafletPromise = null;
++      throw err;
++    });
++
++  return leafletPromise;
++}
++
++/** 기본 마커 이미지 깨짐을 방지하는 커스텀 SVG L.divIcon 핀 헬퍼 */
++export function createPinIcon(L: any, color = '#1F7A5A'): any {
++  const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : '#1F7A5A';
++  const html = `<svg width="28" height="36" viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
++    <path d="M14 1C6.82 1 1 6.82 1 14c0 9.75 13 21 13 21s13-11.25 13-21C27 6.82 21.18 1 14 1Z" fill="${safeColor}" stroke="#ffffff" stroke-width="2"/>
++    <circle cx="14" cy="14" r="5" fill="#ffffff"/>
++  </svg>`;
++
++  return L.divIcon({
++    className: 'bunrion-map-pin',
++    html,
++    iconSize: [28, 36],
++    iconAnchor: [14, 35],
++    popupAnchor: [0, -32],
++  });
++}
++
++/** Daum 우편번호 스크립트를 1회 동적 로드하고 window.daum.Postcode 반환 */
++export function ensureDaumPostcodeLoaded(): Promise<any> {
++  const win = window as WindowWithLocationLibs;
++  if (win.daum?.Postcode) return Promise.resolve(win.daum.Postcode);
++  if (daumPostcodePromise) return daumPostcodePromise;
++
++  daumPostcodePromise = loadScriptOnce(DAUM_POSTCODE_JS_URL, 'bunrion-daum-postcode-js')
++    .then(() => {
++      if (!win.daum?.Postcode) {
++        throw new Error('Daum 우편번호(window.daum.Postcode) 초기화에 실패했습니다.');
++      }
++      return win.daum.Postcode;
++    })
++    .catch((err) => {
++      daumPostcodePromise = null;
++      throw err;
++    });
++
++  return daumPostcodePromise;
++}
++
++/** 좌표가 있으면 카카오맵 핀 링크, 없으면 주소 검색 링크 생성 */
++export function buildKakaoMapUrl(
++  label: string,
++  lat?: number,
++  lng?: number,
++  fallbackAddress?: string,
++): string {
++  if (
++    typeof lat === 'number' &&
++    Number.isFinite(lat) &&
++    typeof lng === 'number' &&
++    Number.isFinite(lng)
++  ) {
++    return `https://map.kakao.com/link/map/${encodeURIComponent(label)},${lat},${lng}`;
++  }
++  const query = fallbackAddress?.trim() || label.trim();
++  return `https://map.kakao.com/?q=${encodeURIComponent(query)}`;
++}
++
++function findDaejeonFallbackCoords(address: string): { lat: number; lng: number } | null {
++  for (const entry of DAEJEON_FALLBACK_COORDS) {
++    if (entry.keywords.some((kw) => address.includes(kw))) {
++      return { ...entry.coords };
++    }
++  }
++  if (address.includes('대전')) {
++    return { ...DAEJEON_CENTER };
++  }
++  return null;
++}
++
++/** 한국어 주소 → 좌표 (Nominatim 호출 + 대전 주요 구/동 키워드 보조 폴백) */
++export async function geocodeAddressKo(
++  address: string,
++): Promise<{ lat: number; lng: number } | null> {
++  const trimmed = address.trim();
++  if (!trimmed) return null;
++
++  try {
++    const url = `${NOMINATIM_BASE_URL}/search?format=jsonv2&accept-language=ko&limit=1&q=${encodeURIComponent(trimmed)}`;
++    const res = await fetch(url);
++    if (res.ok) {
++      const results = (await res.json()) as Array<{ lat?: string; lon?: string }>;
++      const first = results[0];
++      if (first?.lat && first?.lon) {
++        const lat = Number(first.lat);
++        const lng = Number(first.lon);
++        if (Number.isFinite(lat) && Number.isFinite(lng)) {
++          return { lat, lng };
++        }
++      }
++    }
++  } catch {
++    // 네트워크 실패 시 대전 보조 폴백으로 이어진다
++  }
++
++  return findDaejeonFallbackCoords(trimmed);
++}
++
++/** 좌표 → 한국어 주소 (Nominatim reverse geocode) */
++export async function reverseGeocodeKo(lat: number, lng: number): Promise<string | null> {
++  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
++
++  try {
++    const url = `${NOMINATIM_BASE_URL}/reverse?format=jsonv2&accept-language=ko&lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lng))}`;
++    const res = await fetch(url);
++    if (!res.ok) return null;
++    const data = (await res.json()) as {
++      display_name?: string;
++      address?: Record<string, string | undefined>;
++    };
++    const addr = data.address;
++    if (addr) {
++      const parts = [
++        addr.city ?? addr.province ?? addr.state,
++        addr.borough ?? addr.city_district ?? addr.county,
++        addr.quarter ?? addr.suburb ?? addr.neighbourhood ?? addr.village,
++        addr.road,
++        addr.house_number,
++      ].filter((part): part is string => Boolean(part && part.trim()));
++      if (parts.length > 0) {
++        return parts.join(' ');
++      }
++    }
++    return data.display_name?.trim() || null;
++  } catch {
++    return null;
++  }
++}
++
++/** 주소에서 타 시도 여부 및 대전 5개 자치구 판별 */
++export function detectDaejeonDistrict(address: string): {
++  district: DaejeonDistrict | null;
++  isOutsideDaejeon: boolean;
++} {
++  const trimmed = address.trim();
++  if (!trimmed) return { district: null, isOutsideDaejeon: false };
++
++  const otherProvinceIdx = trimmed.search(/서울|부산|대구|인천|광주|울산|세종|경기/);
++  const daejeonIdx = trimmed.indexOf('대전');
++  if (otherProvinceIdx !== -1 && (daejeonIdx === -1 || otherProvinceIdx < daejeonIdx)) {
++    return { district: null, isOutsideDaejeon: true };
++  }
++
++  const districtMatch = trimmed.match(/(?:^|[\s,]|대전(?:광역시|시)?)(유성구|대덕구|서구|중구|동구)/);
++  if (districtMatch) {
++    return { district: districtMatch[1] as DaejeonDistrict, isOutsideDaejeon: false };
++  }
++
++  return { district: null, isOutsideDaejeon: false };
++}
