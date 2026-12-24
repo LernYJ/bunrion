@@ -19,6 +19,7 @@ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { REPORT_TYPES, type Report, type ReportType } from '../../../../shared/types';
 import { createReport } from '../../api/reports';
 import { errorMessage } from './apiHelpers';
+import { ReportLocationField, type LocationUpdate } from './ReportLocationField';
 import { ReportPhotoField } from './ReportPhotoField'; // [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제
 
 export function ReportPage() {
@@ -32,6 +33,8 @@ export function ReportPage() {
     return itemName ? `'${itemName}' 품목이 잘못 배출되어 있어요.` : '';
   });
   const [address, setAddress] = useState('');
+  // GPS·지도 핀으로 실제로 얻은 좌표만 담는다. 못 얻었으면 undefined → lat, lng를 보내지 않는다 (shared/API.md 3번).
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | undefined>(undefined);
   const [touched, setTouched] = useState({ content: false, address: false });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +45,18 @@ export function ReportPage() {
   const addressEmpty = address.trim().length === 0;
   const canSubmit = !contentEmpty && !addressEmpty && !submitting;
 
+  // 주소를 직접 고치면 좌표와 주소가 어긋날 수 있으므로 좌표를 지운다.
+  const handleAddressChange = (nextAddress: string) => {
+    setAddress(nextAddress);
+    setCoords(undefined);
+  };
+
+  // GPS·핀·도로명 검색으로 좌표를 얻었을 때. 주소도 함께 오면 주소 칸을 채운다.
+  const handleLocationChange = (next: LocationUpdate) => {
+    setCoords({ lat: next.lat, lng: next.lng });
+    if (next.address?.trim()) setAddress(next.address.trim());
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setTouched({ content: true, address: true });
@@ -49,7 +64,14 @@ export function ReportPage() {
     setSubmitting(true);
     setError(null);
     try {
-      setCreated(await createReport({ type, content: content.trim(), address: address.trim() }));
+      setCreated(
+        await createReport({
+          type,
+          content: content.trim(),
+          address: address.trim(),
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+        }),
+      );
     } catch (err) {
       setError(errorMessage(err)); // 서버 오류 문구를 그대로 보여 준다
     } finally {
@@ -61,6 +83,7 @@ export function ReportPage() {
     setType('무단투기');
     setContent('');
     setAddress('');
+    setCoords(undefined);
     setTouched({ content: false, address: false });
     setError(null);
     setCreated(null);
@@ -151,14 +174,13 @@ export function ReportPage() {
               helperText={touched.content && contentEmpty ? '신고 내용을 입력해 주세요.' : ' '}
             />
 
-            <TextField
-              label="주소"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              onBlur={() => setTouched((t) => ({ ...t, address: true }))}
-              placeholder="예: 대전 서구 둔산동 123"
-              required
-              fullWidth
+            <ReportLocationField
+              address={address}
+              lat={coords?.lat}
+              lng={coords?.lng}
+              onAddressChange={handleAddressChange}
+              onLocationChange={handleLocationChange}
+              onAddressBlur={() => setTouched((t) => ({ ...t, address: true }))}
               error={touched.address && addressEmpty}
               helperText={touched.address && addressEmpty ? '주소를 입력해 주세요.' : ' '}
             />
