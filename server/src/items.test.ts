@@ -1,6 +1,40 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import itemsData from '../data/items.json';
+import { STEP_ICONS } from '../../shared/types';
 import app from './app';
+
+describe('품목 데이터', () => {
+  it('기본 필드가 올바르고 id가 양의 정수이며 중복되지 않는다', () => {
+    const ids = new Set<number>();
+
+    for (const [index, item] of itemsData.entries()) {
+      expect(item.id, `items[${index}].id`).toBeTypeOf('number');
+      expect(Number.isInteger(item.id), `items[${index}].id`).toBe(true);
+      expect(item.id, `items[${index}].id`).toBeGreaterThan(0);
+      expect(item.name, `items[${index}].name`).toBeTypeOf('string');
+      expect(item.category, `items[${index}].category`).toBeTypeOf('string');
+      expect(item.howTo, `items[${index}].howTo`).toBeTypeOf('string');
+      expect(item.caution, `items[${index}].caution`).toBeTypeOf('string');
+      expect(item.isCommonMistake, `items[${index}].isCommonMistake`).toBeTypeOf('boolean');
+      expect(ids.has(item.id), `duplicate id: ${item.id}`).toBe(false);
+      ids.add(item.id);
+    }
+  });
+
+  it('steps가 있으면 각 아이콘이 허용 목록에 포함된다', () => {
+    for (const [itemIndex, item] of itemsData.entries()) {
+      if (item.steps === undefined) continue;
+
+      for (const [stepIndex, step] of item.steps.entries()) {
+        expect(
+          STEP_ICONS,
+          `items[${itemIndex}].steps[${stepIndex}].icon`,
+        ).toContain(step.icon);
+      }
+    }
+  });
+});
 
 describe('GET /api/items', () => {
   it('검색어가 없으면 전체 목록', async () => {
