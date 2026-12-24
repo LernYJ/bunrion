@@ -255,40 +255,72 @@ export function ItemDetailPage() {
             ))}
           </Box>
 
-          <Stack component="ol" spacing={1.5} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {howToSteps.map((stepText, idx) => (
-              <Stack
-                key={`${item.id}-step-${idx}`}
-                component="li"
-                direction="row"
-                spacing={1.5}
-                sx={{ alignItems: 'flex-start' }}
-              >
-                <Box
-                  aria-hidden="true"
-                  sx={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: '50%',
-                    bgcolor: 'primary.main',
-                    color: 'primary.contrastText',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 700,
-                    fontSize: '0.8125rem',
-                    flexShrink: 0,
-                    mt: 0.15,
-                  }}
+          {item.steps?.length ? (
+            <Stack component="ol" spacing={1.5} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+              {item.steps.map((step, idx) => (
+                <Stack
+                  key={`${item.id}-icon-step-${idx}`}
+                  component="li"
+                  direction="row"
+                  spacing={1.5}
+                  sx={{ alignItems: 'center' }}
                 >
-                  {idx + 1}
-                </Box>
-                <Typography sx={{ fontSize: '1rem', lineHeight: 1.65, flex: 1, wordBreak: 'keep-all' }}>
-                  {stepText}
-                </Typography>
-              </Stack>
-            ))}
-          </Stack>
+                  <Box
+                    component="img"
+                    src={`/steps/${step.icon}.png`}
+                    alt=""
+                    loading="lazy"
+                    sx={{
+                      width: { xs: 64, sm: 80 },
+                      height: { xs: 64, sm: 80 },
+                      objectFit: 'contain',
+                      borderRadius: 2,
+                      bgcolor: 'background.default',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <Typography sx={{ fontSize: '1rem', lineHeight: 1.65, flex: 1, wordBreak: 'keep-all' }}>
+                    {step.text}
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          ) : (
+            <Stack component="ol" spacing={1.5} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+              {howToSteps.map((stepText, idx) => (
+                <Stack
+                  key={`${item.id}-step-${idx}`}
+                  component="li"
+                  direction="row"
+                  spacing={1.5}
+                  sx={{ alignItems: 'flex-start' }}
+                >
+                  <Box
+                    aria-hidden="true"
+                    sx={{
+                      width: 26,
+                      height: 26,
+                      borderRadius: '50%',
+                      bgcolor: 'primary.main',
+                      color: 'primary.contrastText',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 700,
+                      fontSize: '0.8125rem',
+                      flexShrink: 0,
+                      mt: 0.15,
+                    }}
+                  >
+                    {idx + 1}
+                  </Box>
+                  <Typography sx={{ fontSize: '1rem', lineHeight: 1.65, flex: 1, wordBreak: 'keep-all' }}>
+                    {stepText}
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          )}
         </CardContent>
       </Card>
 
