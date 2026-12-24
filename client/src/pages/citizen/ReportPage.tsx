@@ -1,5 +1,6 @@
 // 화면 3 · 제보하기 (/report)
 // 배치: 종류 → 내용 → 주소 → 제출. 제출 후 제보 번호를 크게 표시 (docs/design-guide.md 5장)
+// 품목 상세에서 /report?type=오배출&item=품목이름 으로 들어오면 종류와 내용을 미리 채운다.
 
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import {
@@ -14,15 +15,22 @@ import {
   Typography,
 } from '@mui/material';
 import { useState, type FormEvent } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { REPORT_TYPES, type Report, type ReportType } from '../../../../shared/types';
 import { createReport } from '../../api/reports';
 import { errorMessage } from './apiHelpers';
 import { ReportPhotoField } from './ReportPhotoField'; // [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제
 
 export function ReportPage() {
-  const [type, setType] = useState<ReportType>('무단투기');
-  const [content, setContent] = useState('');
+  const [searchParams] = useSearchParams();
+  // 주소의 값은 처음 열 때 한 번만 쓴다. 그 뒤에는 사용자가 고친 내용을 덮어쓰지 않는다.
+  const [type, setType] = useState<ReportType>(
+    () => REPORT_TYPES.find((option) => option === searchParams.get('type')) ?? '무단투기',
+  );
+  const [content, setContent] = useState(() => {
+    const itemName = searchParams.get('item')?.trim();
+    return itemName ? `'${itemName}' 품목이 잘못 배출되어 있어요.` : '';
+  });
   const [address, setAddress] = useState('');
   const [touched, setTouched] = useState({ content: false, address: false });
   const [submitting, setSubmitting] = useState(false);

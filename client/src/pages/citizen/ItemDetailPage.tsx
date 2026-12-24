@@ -1,13 +1,15 @@
 // 화면 2 · 품목 상세 (/items/:id)
-// 배치: 이름 → 분류 칩 → 버리는 방법(가장 크게) → 주의사항 → '목록으로' (docs/design-guide.md 5장)
+// 배치: 이름 → 분류 칩 → 한 줄 결론 → 버리는 방법 → 주의할 점 → 구청별 주의사항 → '목록으로'·제보 버튼
 
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import {
   Alert,
   Box,
   Button,
   Card,
   CardContent,
+  Chip,
   Skeleton,
   Stack,
   Typography,
@@ -18,6 +20,7 @@ import type { Item } from '../../../../shared/types';
 import { getItem } from '../../api/items';
 import { errorMessage, parseId } from './apiHelpers';
 import { CategoryChip, CommonMistakeChip } from './citizenUi';
+import { getCautionGuide, getHeadline } from './disposalGuide';
 
 export function ItemDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -77,6 +80,10 @@ export function ItemDetailPage() {
     );
   }
 
+  const headline = getHeadline(item);
+  const caution = getCautionGuide(item);
+  const reportLink = `/report?${new URLSearchParams({ type: '오배출', item: item.name })}`;
+
   return (
     <Stack spacing={3}>
       <Box>
@@ -89,33 +96,79 @@ export function ItemDetailPage() {
         </Stack>
       </Box>
 
-      {/* 버리는 방법: 가장 크게, 연한 초록 바탕 + 왼쪽 에메랄드 강조선 */}
-      <Card
-        component="section"
-        sx={{
-          bgcolor: 'primary.light',
-          borderLeft: '4px solid',
-          borderLeftColor: 'primary.main',
-        }}
-      >
+      {/* 한 줄 결론: 가장 먼저 읽히도록 연한 초록 바탕 + 왼쪽 에메랄드 강조선 */}
+      {headline && (
+        <Card
+          component="section"
+          aria-label="한 줄 결론"
+          sx={{
+            bgcolor: 'primary.light',
+            borderLeft: '4px solid',
+            borderLeftColor: 'primary.main',
+          }}
+        >
+          <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+            <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.5, color: 'primary.dark' }}>
+              {headline}
+            </Typography>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card component="section">
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
-          <Typography variant="h2" component="h2" gutterBottom sx={{ color: 'primary.dark' }}>
+          <Typography variant="h2" component="h2" gutterBottom>
             버리는 방법
           </Typography>
           <Typography sx={{ fontSize: '1.0625rem', lineHeight: 1.7 }}>{item.howTo}</Typography>
         </CardContent>
       </Card>
 
-      <Card component="section">
-        <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
-          <Typography variant="h2" component="h2" gutterBottom>
-            주의할 점
-          </Typography>
-          <Typography color="text.secondary">{item.caution}</Typography>
-        </CardContent>
-      </Card>
+      {caution.general.length > 0 && (
+        <Card component="section">
+          <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+            <Typography variant="h2" component="h2" gutterBottom>
+              주의할 점
+            </Typography>
+            <Stack spacing={1}>
+              {caution.general.map((text) => (
+                <Typography key={text} color="text.secondary">
+                  {text}
+                </Typography>
+              ))}
+            </Stack>
+          </CardContent>
+        </Card>
+      )}
 
-      <Box>{backButton}</Box>
+      {caution.district.length > 0 && (
+        <Card component="section">
+          <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+            <Typography variant="h2" component="h2" gutterBottom>
+              구청별 주의사항
+            </Typography>
+            <Stack spacing={2}>
+              {caution.district.map(({ label, text }) => (
+                <Box key={text}>
+                  <Chip
+                    label={label}
+                    size="small"
+                    sx={{ mb: 0.5, bgcolor: 'primary.light', color: 'primary.dark', fontWeight: 600 }}
+                  />
+                  <Typography color="text.secondary">{text}</Typography>
+                </Box>
+              ))}
+            </Stack>
+          </CardContent>
+        </Card>
+      )}
+
+      <Stack direction={{ xs: 'column-reverse', sm: 'row' }} spacing={1.5}>
+        {backButton}
+        <Button component={RouterLink} to={reportLink} variant="contained" startIcon={<CampaignOutlinedIcon />}>
+          이 품목 오배출 제보하기
+        </Button>
+      </Stack>
     </Stack>
   );
 }
