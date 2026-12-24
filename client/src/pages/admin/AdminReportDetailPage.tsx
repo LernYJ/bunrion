@@ -33,6 +33,8 @@ import {
   type Report,
   type ReportStatus,
 } from '../../mock/reports';
+import { AdminLocationMapCard } from './AdminLocationMapCard';
+import { AdminPhotoEvidenceCard } from './AdminPhotoEvidenceCard';
 
 type DetailLocationState = {
   orderedIds?: unknown;
@@ -458,11 +460,34 @@ export function AdminReportDetailPage() {
                 />
               </Stack>
 
-              <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center' }}>
-                <ScheduleOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                <Typography variant="body2" color="text.secondary" className="tabular-nums">
-                  {formatReportDateKst(report.createdAt)}
-                </Typography>
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={{ xs: 0.5, sm: 1.5 }}
+                useFlexGap
+                sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, flexWrap: 'wrap' }}
+              >
+                <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center' }}>
+                  <ScheduleOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                  <Typography variant="body2" color="text.secondary" className="tabular-nums">
+                    {formatReportDateKst(report.createdAt)}
+                  </Typography>
+                </Stack>
+                {report.updatedAt && (
+                  <Typography
+                    variant="caption"
+                    className="tabular-nums"
+                    sx={{
+                      px: 1,
+                      py: 0.25,
+                      borderRadius: 1,
+                      bgcolor: '#F1F5F9',
+                      color: '#334155',
+                      fontWeight: 600,
+                    }}
+                  >
+                    최근 상태 반영: {formatReportDateKst(report.updatedAt)}
+                  </Typography>
+                )}
               </Stack>
             </Stack>
 
@@ -514,6 +539,12 @@ export function AdminReportDetailPage() {
                 <Typography variant="body1" sx={{ fontWeight: 600 }}>
                   {report.address}
                 </Typography>
+                <AdminLocationMapCard
+                  reportId={report.id}
+                  address={report.address}
+                  lat={report.lat}
+                  lng={report.lng}
+                />
               </Box>
 
               <Box>
@@ -531,6 +562,10 @@ export function AdminReportDetailPage() {
                   <Typography variant="body1">{report.content}</Typography>
                 </Box>
               </Box>
+
+              {report.photos && report.photos.length > 0 && (
+                <AdminPhotoEvidenceCard photos={report.photos} reportId={report.id} />
+              )}
 
               {report.urgency && (
                 <Box>

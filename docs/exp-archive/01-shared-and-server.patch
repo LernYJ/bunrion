@@ -1,0 +1,244 @@
+diff --git a/server/src/app.ts b/server/src/app.ts
+index beeaf02..9223428 100644
+--- a/server/src/app.ts
++++ b/server/src/app.ts
+@@ -20,7 +20,7 @@ export const SHARED_REPORT_SCHEMA_META: {
+ export const app = express();
+ 
+ app.use(cors());
+-app.use(express.json());
++app.use(express.json({ limit: '5mb' }));
+ 
+ app.get('/api/health', (_req, res) => {
+   res.status(200).json({
+diff --git a/server/src/reports.test.ts b/server/src/reports.test.ts
+index 4b5f17e..dcca85f 100644
+--- a/server/src/reports.test.ts
++++ b/server/src/reports.test.ts
+@@ -114,3 +114,82 @@ describe('GET·PATCH /api/reports/:id 오류', () => {
+     expect((await request(app).patch('/api/reports/1').send({ status: '끝남' })).status).toBe(400);
+   });
+ });
++
++// ---- 격리 실험 확장: 좌표·사진·updatedAt ----
++
++describe('하위 호환 확장: lat/lng, photos, updatedAt', () => {
++  const samplePhoto = {
++    dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
++    fileName: 'trash.png',
++    takenAt: '2026-12-23T01:00:00.000Z',
++    lat: 36.3504,
++    lng: 127.3845,
++    address: '대전 서구 둔산동 1001',
++    source: 'camera' as const,
++    watermarked: true,
++  };
++
++  it('lat/lng와 photos를 함께 보내면 저장되어 반환된다', async () => {
++    const res = await request(app)
++      .post('/api/reports')
++      .send({
++        ...valid,
++        lat: 36.3504,
++        lng: 127.3845,
++        photos: [samplePhoto],
++        urgency: 2,
++      });
++
++    expect(res.status).toBe(201);
++    expect(res.body.lat).toBe(36.3504);
++    expect(res.body.lng).toBe(127.3845);
++    expect(res.body.photos).toHaveLength(1);
++    expect(res.body.photos[0]).toMatchObject(samplePhoto);
++    expect(res.body).not.toHaveProperty('urgency');
++  });
++
++  it('lat/lng 중 하나만 있거나 photos가 빈 배열이면 불필요한 키를 저장하지 않는다', async () => {
++    const res = await request(app)
++      .post('/api/reports')
++      .send({ ...valid, lat: 36.35, photos: [] });
++
++    expect(res.status).toBe(201);
++    expect(res.body).not.toHaveProperty('lat');
++    expect(res.body).not.toHaveProperty('lng');
++    expect(res.body).not.toHaveProperty('photos');
++  });
++
++  it('잘못된 dataUrl은 400으로 거부한다', async () => {
++    const res = await request(app)
++      .post('/api/reports')
++      .send({
++        ...valid,
++        photos: [{ ...samplePhoto, dataUrl: 'https://example.com/evil.png' }],
++      });
++
++    expect(res.status).toBe(400);
++    expect(res.body.error).toBeTypeOf('string');
++  });
++
++  it('photos가 4장 이상이면 400으로 거부한다', async () => {
++    const res = await request(app)
++      .post('/api/reports')
++      .send({
++        ...valid,
++        photos: [samplePhoto, samplePhoto, samplePhoto, samplePhoto],
++      });
++
++    expect(res.status).toBe(400);
++    expect(res.body.error).toBeTypeOf('string');
++  });
++
++  it('PATCH로 상태를 변경하면 updatedAt ISO 시각이 기록된다', async () => {
++    const created = await request(app).post('/api/reports').send(valid);
++    expect(created.body).not.toHaveProperty('updatedAt');
++
++    const updated = await request(app).patch('/api/reports/1').send({ status: '처리중' });
++    expect(updated.status).toBe(200);
++    expect(typeof updated.body.updatedAt).toBe('string');
++    expect(Number.isNaN(Date.parse(updated.body.updatedAt))).toBe(false);
++  });
++});
+diff --git a/server/src/routes/reports.ts b/server/src/routes/reports.ts
+index be79310..6dc8a8e 100644
+--- a/server/src/routes/reports.ts
++++ b/server/src/routes/reports.ts
+@@ -17,6 +17,21 @@ const INVALID_ID = '유효하지 않은 신고 ID입니다.';
+ const NOT_FOUND = '신고를 찾을 수 없습니다.';
+ const INVALID_STATUS = "status 값은 '접수', '처리중', '완료' 중 하나여야 합니다.";
+ 
++const reportPhotoSchema = z.object({
++  dataUrl: z
++    .string({ error: '사진 데이터 형식이 올바르지 않습니다.' })
++    .startsWith('data:image/', { error: '이미지 데이터(data:image/)만 첨부할 수 있습니다.' }),
++  fileName: z.string().optional(),
++  takenAt: z
++    .string({ error: '사진 촬영 시각을 입력해 주세요.' })
++    .min(1, { error: '사진 촬영 시각을 입력해 주세요.' }),
++  lat: z.number().min(-90).max(90).optional(),
++  lng: z.number().min(-180).max(180).optional(),
++  address: z.string().optional(),
++  source: z.enum(['camera', 'exif', 'manual'], { error: '사진 출처 값이 올바르지 않습니다.' }),
++  watermarked: z.boolean().optional(),
++});
++
+ // ---- 입력 검사 규칙 (zod) ----
+ // z.object는 정의하지 않은 필드(예: urgency)를 자동으로 버린다 → "urgency는 무시" 규칙이 저절로 지켜짐
+ const createReportSchema = z.object({
+@@ -31,6 +46,12 @@ const createReportSchema = z.object({
+     .string({ error: '주소를 입력해 주세요.' })
+     .trim()
+     .min(1, { error: '주소를 입력해 주세요.' }),
++  lat: z.number().min(-90).max(90).optional(),
++  lng: z.number().min(-180).max(180).optional(),
++  photos: z
++    .array(reportPhotoSchema)
++    .max(3, { error: '사진은 최대 3장까지 첨부할 수 있습니다.' })
++    .optional(),
+ });
+ 
+ const updateStatusSchema = z.object({
+diff --git a/server/src/store/reports.ts b/server/src/store/reports.ts
+index 79641e5..a4cbe18 100644
+--- a/server/src/store/reports.ts
++++ b/server/src/store/reports.ts
+@@ -15,6 +15,18 @@ export function createReport(body: CreateReportBody): Report {
+     createdAt: new Date().toISOString(),
+     // urgency는 넣지 않는다 (나중에 Azure AI가 채울 자리)
+   };
++  if (
++    typeof body.lat === 'number' &&
++    Number.isFinite(body.lat) &&
++    typeof body.lng === 'number' &&
++    Number.isFinite(body.lng)
++  ) {
++    report.lat = body.lat;
++    report.lng = body.lng;
++  }
++  if (body.photos && body.photos.length > 0) {
++    report.photos = body.photos;
++  }
+   reports.push(report);
+   return report;
+ }
+@@ -32,7 +44,10 @@ export function findReport(id: number): Report | undefined {
+ 
+ export function updateReportStatus(id: number, status: ReportStatus): Report | undefined {
+   const report = findReport(id);
+-  if (report) report.status = status;
++  if (report) {
++    report.status = status;
++    report.updatedAt = new Date().toISOString();
++  }
+   return report;
+ }
+ 
+@@ -45,8 +60,20 @@ export function resetReports(): void {
+ // 시연용 샘플 제보 (서버가 켜질 때 index.ts에서 한 번 넣는다)
+ export function seedReports(): void {
+   const samples: CreateReportBody[] = [
+-    { type: '무단투기', content: '골목 입구에 대형 쓰레기봉투가 쌓여 있어요.', address: '대전 서구 둔산동 1001' },
+-    { type: '수거누락', content: '원룸 앞 재활용품이 이틀째 수거되지 않았어요.', address: '대전 유성구 궁동 220' },
++    {
++      type: '무단투기',
++      content: '골목 입구에 대형 쓰레기봉투가 쌓여 있어요.',
++      address: '대전 서구 둔산동 1001',
++      lat: 36.3504,
++      lng: 127.3845,
++    },
++    {
++      type: '수거누락',
++      content: '원룸 앞 재활용품이 이틀째 수거되지 않았어요.',
++      address: '대전 유성구 궁동 220',
++      lat: 36.3628,
++      lng: 127.3562,
++    },
+     { type: '오배출', content: '음식물이 든 채로 플라스틱 수거함에 버려져 있어요.', address: '대전 중구 은행동 45' },
+     { type: '기타', content: '수거함 뚜껑이 부서져 쓰레기가 날립니다.', address: '대전 동구 가양동 78' },
+   ];
+diff --git a/shared/types.ts b/shared/types.ts
+index 05f4f50..8ab9cfb 100644
+--- a/shared/types.ts
++++ b/shared/types.ts
+@@ -17,6 +17,21 @@ export type ReportType = '무단투기' | '오배출' | '수거누락' | '기타
+ /** 신고 처리 상태 */
+ export type ReportStatus = '접수' | '처리중' | '완료';
+ 
++/** 제보 사진 메타 출처 */
++export type ReportPhotoSource = 'camera' | 'exif' | 'manual';
++
++/** 제보 첨부 사진 (최대 3장) */
++export type ReportPhoto = {
++  dataUrl: string;
++  fileName?: string;
++  takenAt: string;
++  lat?: number;
++  lng?: number;
++  address?: string;
++  source: ReportPhotoSource;
++  watermarked?: boolean;
++};
++
+ /** 신고 한 건 */
+ export type Report = {
+   id: number; // 신고 고유 번호 (서버가 자동 부여)
+@@ -25,6 +40,10 @@ export type Report = {
+   address: string; // 신고 위치 주소
+   status: ReportStatus; // 처리 상태 (새 신고는 '접수'로 시작)
+   createdAt: string; // 신고 시각, ISO 8601 형식 (예: "2026-12-19T12:00:00.000Z")
++  updatedAt?: string; // 마지막 상태 변경 시각 (ISO 8601)
++  lat?: number; // 위도 (선택)
++  lng?: number; // 경도 (선택)
++  photos?: ReportPhoto[]; // 첨부 사진 목록 (선택, 최대 3장)
+   urgency?: 1 | 2 | 3; // 긴급도 (1 낮음 ~ 3 높음) — 지금은 비워 두고, 나중에 Azure AI가 채울 자리
+ };
+ 
+@@ -39,6 +58,9 @@ export type CreateReportBody = {
+   type: ReportType; // 신고 종류
+   content: string; // 신고 내용
+   address: string; // 신고 위치 주소
++  lat?: number; // 위도 (선택)
++  lng?: number; // 경도 (선택)
++  photos?: ReportPhoto[]; // 첨부 사진 목록 (선택, 최대 3장)
+ };
+ 
+ /** PATCH /api/reports/:id 요청 body */

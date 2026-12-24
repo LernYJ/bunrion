@@ -15,6 +15,18 @@ export function createReport(body: CreateReportBody): Report {
     createdAt: new Date().toISOString(),
     // urgency는 넣지 않는다 (나중에 Azure AI가 채울 자리)
   };
+  if (
+    typeof body.lat === 'number' &&
+    Number.isFinite(body.lat) &&
+    typeof body.lng === 'number' &&
+    Number.isFinite(body.lng)
+  ) {
+    report.lat = body.lat;
+    report.lng = body.lng;
+  }
+  if (body.photos && body.photos.length > 0) {
+    report.photos = body.photos;
+  }
   reports.push(report);
   return report;
 }
@@ -32,7 +44,10 @@ export function findReport(id: number): Report | undefined {
 
 export function updateReportStatus(id: number, status: ReportStatus): Report | undefined {
   const report = findReport(id);
-  if (report) report.status = status;
+  if (report) {
+    report.status = status;
+    report.updatedAt = new Date().toISOString();
+  }
   return report;
 }
 
@@ -45,8 +60,20 @@ export function resetReports(): void {
 // 시연용 샘플 제보 (서버가 켜질 때 index.ts에서 한 번 넣는다)
 export function seedReports(): void {
   const samples: CreateReportBody[] = [
-    { type: '무단투기', content: '골목 입구에 대형 쓰레기봉투가 쌓여 있어요.', address: '대전 서구 둔산동 1001' },
-    { type: '수거누락', content: '원룸 앞 재활용품이 이틀째 수거되지 않았어요.', address: '대전 유성구 궁동 220' },
+    {
+      type: '무단투기',
+      content: '골목 입구에 대형 쓰레기봉투가 쌓여 있어요.',
+      address: '대전 서구 둔산동 1001',
+      lat: 36.3504,
+      lng: 127.3845,
+    },
+    {
+      type: '수거누락',
+      content: '원룸 앞 재활용품이 이틀째 수거되지 않았어요.',
+      address: '대전 유성구 궁동 220',
+      lat: 36.3628,
+      lng: 127.3562,
+    },
     { type: '오배출', content: '음식물이 든 채로 플라스틱 수거함에 버려져 있어요.', address: '대전 중구 은행동 45' },
     { type: '기타', content: '수거함 뚜껑이 부서져 쓰레기가 날립니다.', address: '대전 동구 가양동 78' },
   ];

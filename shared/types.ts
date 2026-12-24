@@ -42,6 +42,21 @@ export type ReportType = '무단투기' | '오배출' | '수거누락' | '기타
 /** 신고 처리 상태 */
 export type ReportStatus = '접수' | '처리중' | '완료';
 
+/** 제보 사진 메타 출처 */
+export type ReportPhotoSource = 'camera' | 'exif' | 'manual';
+
+/** 제보 첨부 사진 (최대 3장) */
+export type ReportPhoto = {
+  dataUrl: string;
+  fileName?: string;
+  takenAt: string;
+  lat?: number;
+  lng?: number;
+  address?: string;
+  source: ReportPhotoSource;
+  watermarked?: boolean;
+};
+
 /** 신고 한 건 */
 export type Report = {
   id: number; // 신고 고유 번호 (서버가 자동 부여)
@@ -50,13 +65,13 @@ export type Report = {
   address: string; // 신고 위치 주소
   status: ReportStatus; // 처리 상태 (새 신고는 '접수'로 시작)
   createdAt: string; // 신고 시각, ISO 8601 형식 (예: "2026-12-19T12:00:00.000Z")
-  urgency?: 1 | 2 | 3; // 긴급도 (1 낮음 ~ 3 높음) — 지금은 비워 두고, 나중에 Azure AI가 채울 자리
-  updatedAt?: string; // 상태를 마지막으로 바꾼 시각, ISO 8601. 바꾼 적이 없으면 없음
-  photoCount?: number; // 사진 장수 (1~3). 사진이 없으면 없음
-  // 아래 3개는 제보한 사람(viewToken)이나 담당자에게만 준다 (shared/API.md '사진·좌표 공개 규칙')
+  updatedAt?: string; // 상태를 마지막으로 바꾼 시각 (ISO 8601)
   lat?: number; // 위도. lat과 lng는 항상 둘 다 있거나 둘 다 없다
   lng?: number; // 경도
+  photos?: ReportPhoto[]; // 첨부 사진 목록 (선택, 최대 3장)
+  photoCount?: number; // 사진 장수 (1~3). 사진이 없으면 없음
   photoUrls?: string[]; // 잠깐만 쓸 수 있는 사진 주소. 신고 상세에만 있고 목록에는 없다
+  urgency?: 1 | 2 | 3; // 긴급도 (1 낮음 ~ 3 높음) — 지금은 비워 두고, 나중에 Azure AI가 채울 자리
 };
 
 // ---- 아래는 편의용 추가 항목 (위 타입 이름은 그대로 두고 덧붙인 것) ----
@@ -92,7 +107,8 @@ export type CreateReportBody = {
   address: string; // 신고 위치 주소
   lat?: number; // 위도. 실제 GPS나 지도에서 얻은 값만 넣는다 (못 얻었으면 lat, lng 둘 다 뺀다)
   lng?: number; // 경도
-  photoIds?: string[]; // POST /api/photos가 돌려준 번호, 최대 3개
+  photos?: ReportPhoto[]; // 시제품은 제보 JSON에 사진 메타데이터를 포함한다
+  photoIds?: string[]; // 정식 사진 저장소 도입 시 업로드한 사진 번호를 전달한다
 };
 
 /** POST /api/reports 응답 */

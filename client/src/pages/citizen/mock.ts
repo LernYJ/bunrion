@@ -166,20 +166,16 @@ function mockServer(method: Method, path: string, body?: unknown): unknown {
 // ---- 백엔드 연결 시 이 함수만 바꾼다 ----
 
 async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
-  await wait(300); // 네트워크 지연 흉내
-  // 실제 서버처럼 복사본을 돌려줘서, 화면에서 객체를 고쳐도 가짜 DB가 바뀌지 않게 한다.
-  return structuredClone(mockServer(method, path, body)) as T;
-
-  /* 백엔드가 준비되면 위 3줄을 지우고 아래로 교체 (vite.config.ts의 /api 프록시 사용)
+  void wait;
+  void mockServer;
   const res = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data = await res.json().catch(() => null);
+  const data = (await res.json().catch(() => null)) as { error?: string } | null;
   if (!res.ok) throw new ApiError(res.status, data?.error ?? '요청에 실패했습니다.');
   return data as T;
-  */
 }
 
 // ---- 화면에서 쓰는 함수 (백엔드 연결 후에도 그대로) ----
@@ -203,6 +199,18 @@ export function createReport(body: CreateReportBody): Promise<Report> {
 /** GET /api/reports/:id */
 export function getReport(id: string): Promise<Report> {
   return request<Report>('GET', `/api/reports/${encodeURIComponent(id)}`);
+}
+
+/** GET /api/reports/:id — 400/404는 null 반환, 그 외 오류는 throw (자동 보관함용) */
+export async function getReportOptional(id: number | string): Promise<Report | null> {
+  try {
+    return await getReport(String(id));
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 400 || err.status === 404)) {
+      return null;
+    }
+    throw err;
+  }
 }
 
 /** 에러를 화면에 보여 줄 문장으로 */
