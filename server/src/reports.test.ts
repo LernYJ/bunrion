@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import app from './app';
-import { resetReports } from './store/reports';
+import { resetReports } from './store/memoryReports';
 
 const valid = { type: '무단투기', content: '골목에 쓰레기가 쌓여 있어요', address: '대전 서구 둔산동 1' };
 
@@ -112,5 +112,77 @@ describe('GET·PATCH /api/reports/:id 오류', () => {
     await request(app).post('/api/reports').send(valid);
     expect((await request(app).patch('/api/reports/1').send({})).status).toBe(400);
     expect((await request(app).patch('/api/reports/1').send({ status: '끝남' })).status).toBe(400);
+  });
+});
+
+// ---- 사진·좌표 공개 규칙 (번호만 아는 사람에게 남의 좌표가 보이면 안 된다) ----
+
+describe('좌표와 viewToken', () => {
+  const located = { ...valid, lat: 36.3504, lng: 127.3845 };
+
+  it('등록 응답에만 viewToken이 있고, 제보마다 다르다', async () => {
+    const first = await request(app).post('/api/reports').send(located);
+    const second = await request(app).post('/api/reports').send(located);
+    expect(first.body).toMatchObject({ lat: located.lat, lng: located.lng });
+    expect(first.body.viewToken.length).toBeGreaterThanOrEqual(32);
+    expect(first.body.viewToken).not.toBe(second.body.viewToken);
+  });
+
+  it('열쇠가 맞을 때만 좌표를 준다. 없거나 틀리면 좌표만 빼고 200', async () => {
+    const mine = (await request(app).post('/api/reports').send(located)).body.viewToken;
+    const other = (await request(app).post('/api/reports').send(located)).body.viewToken;
+
+    const ok = await request(app).get('/api/reports/1').set('X-Report-Token', mine);
+    expect(ok.body).toMatchObject({ lat: located.lat, lng: located.lng });
+
+    const noToken = await request(app).get('/api/reports/1');
+    const wrong = await request(app).get('/api/reports/1').set('X-Report-Token', other);
+    for (const res of [noToken, wrong]) {
+      expect(res.status).toBe(200);
+      expect(res.body.content).toBe(valid.content);
+      expect(res.body).not.toHaveProperty('lat');
+      expect(res.body).not.toHaveProperty('lng');
+    }
+  });
+
+  it('목록·상세·상태 변경 응답에는 열쇠가 없고, 목록·상태 변경에는 좌표도 없다', async () => {
+    const token = (await request(app).post('/api/reports').send(located)).body.viewToken;
+    const list = await request(app).get('/api/reports').set('X-Report-Token', token);
+    const detail = await request(app).get('/api/reports/1').set('X-Report-Token', token);
+    const patched = await request(app)
+      .patch('/api/reports/1')
+      .set('X-Report-Token', token)
+      .send({ status: '완료' });
+
+    for (const res of [list, detail, patched]) expect(res.text).not.toMatch(/viewToken/i);
+    for (const res of [list, patched]) expect(res.text).not.toMatch(/"(lat|lng)"/);
+  });
+
+  it('좌표가 하나만 오면 둘 다 버리고 접수한다', async () => {
+    const res = await request(app).post('/api/reports').send({ ...valid, lat: 36.35 });
+    expect(res.status).toBe(201);
+    expect(res.body).not.toHaveProperty('lat');
+    expect(res.body).not.toHaveProperty('lng');
+  });
+
+  it.each([
+    { lat: 91, lng: 127 },
+    { lat: 36, lng: -181 },
+    { lat: '36.35', lng: 127 },
+  ])('좌표가 잘못되면 400: %o', async (bad) => {
+    const res = await request(app).post('/api/reports').send({ ...valid, ...bad });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBeTypeOf('string');
+  });
+});
+
+describe('updatedAt', () => {
+  it('바꾼 적이 없으면 없고, 상태를 바꾸면 생긴다', async () => {
+    const created = await request(app).post('/api/reports').send(valid);
+    expect(created.body).not.toHaveProperty('updatedAt');
+
+    await request(app).patch('/api/reports/1').send({ status: '처리중' });
+    const saved = await request(app).get('/api/reports/1');
+    expect(new Date(saved.body.updatedAt).toISOString()).toBe(saved.body.updatedAt);
   });
 });

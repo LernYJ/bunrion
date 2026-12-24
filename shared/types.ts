@@ -97,7 +97,7 @@ export type CreateReportBody = {
 
 /** POST /api/reports 응답 */
 export type CreateReportResponse = Report & {
-  viewToken?: string; // 이 제보의 사진·좌표를 볼 수 있는 열쇠. 등록 응답에서 한 번만 준다 (DB 연결 전에는 없음)
+  viewToken?: string; // 이 제보의 사진·좌표를 볼 수 있는 열쇠. 등록 응답에서 한 번만 준다. 화면은 없을 때도 멈추지 않아야 한다
 };
 
 /** POST /api/photos 응답 (요청 본문은 JSON이 아니라 JPEG 파일 그대로) */

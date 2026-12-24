@@ -12,24 +12,25 @@
 |---|---|---|---|---|
 | GET | `/api/items?q=검색어` | 200 `Item[]` | — | — |
 | GET | `/api/items/:id` | 200 `Item` | 400, 404 | — |
-| POST | `/api/reports` | 201 `CreateReportResponse` | 400 | 좌표, 사진, `viewToken` |
-| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 🔜 401 | 담당자 확인 |
-| GET | `/api/reports/:id` | 200 `Report` | 400, 404 | 사진·좌표 공개 규칙 |
-| PATCH | `/api/reports/:id` | 200 `Report` | 400, 404, 🔜 401 | 담당자 확인, `updatedAt` |
+| POST | `/api/reports` | 201 `CreateReportResponse` | 400 | 사진 |
+| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 🔜 401 | 담당자 확인, 좌표, 사진 장수 |
+| GET | `/api/reports/:id` | 200 `Report` | 400, 404 | 사진, 담당자에게 좌표 주기 |
+| PATCH | `/api/reports/:id` | 200 `Report` | 400, 404, 🔜 401 | 담당자 확인 |
 | POST | `/api/photos` | 🔜 201 `UploadPhotoResponse` | 400, 413 | 전부 |
 | POST | `/api/admin/login` | 🔜 200 `AdminLoginResponse` | 400, 401 | 전부 |
 
-**🔜는 약속만 정했고 아직 동작하지 않는다는 뜻이다.** 지금 서버는 모르는 칸을 오류 없이 버린다. 예를 들어 `lat`을 보내도 201이 오지만 저장되지 않는다. 기능을 만드는 PR에서 그 줄의 🔜를 함께 지운다.
+**🔜는 약속만 정했고 아직 동작하지 않는다는 뜻이다.** 지금 서버는 모르는 칸을 오류 없이 버린다. 예를 들어 `photoIds`를 보내도 201이 오지만 저장되지 않는다. 기능을 만드는 PR에서 그 줄의 🔜를 함께 지운다.
 
-## 사진·좌표 공개 규칙 🔜
+## 사진·좌표 공개 규칙
 
 제보 번호는 1, 2, 3처럼 이어져서 남의 번호를 쉽게 맞힐 수 있다. 그래서 사진과 좌표는 아래 두 사람에게만 준다.
 
 | 누가 | 요청 헤더 | 어떻게 얻나 |
 |---|---|---|
 | 제보한 사람 | `X-Report-Token: <viewToken>` | 신고 등록 응답에서 한 번만 받는다 |
-| 담당자 | `Authorization: Bearer <accessToken>` | 담당자 로그인(8번) |
+| 담당자 🔜 | `Authorization: Bearer <accessToken>` | 담당자 로그인(8번) |
 
+- **담당자 확인이 생기기 전까지는** 목록과 상태 변경 응답에서도 좌표를 뺀다. 지금은 누구나 부를 수 있기 때문이다.
 - 열쇠가 없거나 틀리면 신고 상세는 오류 없이 `lat`, `lng`, `photoUrls`만 빼고 준다. `photoCount`는 누구에게나 준다.
 - `photoUrls`는 잠깐만 쓸 수 있는 주소다. 저장해 두지 말고, 만료되면 신고 상세를 다시 조회한다.
 - 신고 목록에는 `photoUrls`를 넣지 않는다. 사진이 있는지는 `photoCount`로 표시한다.
@@ -114,8 +115,8 @@ GET /api/items/1
 - `type`은 `REPORT_TYPES`(`'무단투기' | '오배출' | '수거누락' | '기타'`) 중 하나여야 하며, 그 외 값이면 `400 ErrorResponse`를 반환한다.
 - `content`와 `address`는 빈 문자열 또는 공백만 있는 경우(`.trim().length === 0`) 모두 `400 ErrorResponse`로 차단한다.
 
-**좌표와 사진 (모두 선택) 🔜**
-- `lat`은 -90~90, `lng`는 -180~180 사이의 숫자. 벗어나면 400
+**좌표와 사진 (모두 선택, 사진은 🔜)**
+- `lat`은 -90~90, `lng`는 -180~180 사이의 숫자. 벗어나거나 숫자가 아니면 400
 - `lat`과 `lng` 중 하나만 오면 둘 다 저장하지 않는다 (제보 자체는 접수한다).
 - **실제로 얻은 좌표만 보낸다.** 위치를 못 얻었을 때 시청이나 구청 좌표를 대신 넣지 않는다. 주소를 직접 고치면 `lat`, `lng`를 지운다. 담당자가 엉뚱한 곳으로 가게 되기 때문이다.
 - `photoIds`는 사진 올리기(7번)에서 받은 번호로 최대 3개. 4개 이상이거나, 없는 번호이거나, 다른 제보에 이미 쓴 번호이면 400
@@ -129,11 +130,13 @@ Content-Type: application/json
 {
   "type": "무단투기",
   "content": "골목 입구에 대형 쓰레기봉투가 쌓여 있어요.",
-  "address": "대전 서구 둔산동 123"
+  "address": "대전 서구 둔산동 123",
+  "lat": 36.3504,
+  "lng": 127.3845
 }
 ```
 
-**응답 201** — 저장된 Report
+**응답 201** — 저장된 Report와 `viewToken`
 ```json
 {
   "id": 7,
@@ -141,7 +144,10 @@ Content-Type: application/json
   "content": "골목 입구에 대형 쓰레기봉투가 쌓여 있어요.",
   "address": "대전 서구 둔산동 123",
   "status": "접수",
-  "createdAt": "2026-12-19T12:00:00.000Z"
+  "createdAt": "2026-12-19T12:00:00.000Z",
+  "lat": 36.3504,
+  "lng": 127.3845,
+  "viewToken": "k3J9…(43자 무작위 글자)"
 }
 ```
 
@@ -193,7 +199,7 @@ GET /api/reports?type=무단투기&status=접수
 
 ## 5. 신고 상세 — `GET /api/reports/:id`
 
-🔜 `X-Report-Token`이 맞거나 담당자일 때만 `lat`, `lng`, `photoUrls`가 들어 있다 (위 '사진·좌표 공개 규칙').
+`X-Report-Token`이 맞을 때만 `lat`, `lng`가 들어 있다. 🔜 담당자에게도 주고, `photoUrls`도 함께 준다 (위 '사진·좌표 공개 규칙').
 
 **요청**
 ```
@@ -227,7 +233,7 @@ GET /api/reports/7
 ## 6. 신고 상태 변경 — `PATCH /api/reports/:id`
 
 - 🔜 담당자만 할 수 있다. `Authorization: Bearer <accessToken>`이 없거나 틀리면 401
-- 🔜 성공하면 `updatedAt`에 바꾼 시각이 들어간다.
+- 성공하면 `updatedAt`에 바꾼 시각이 들어간다.
 
 - `접수 ↔ 처리중 ↔ 완료` 역방향 변경과 동일 상태 재요청을 모두 `200`으로 허용한다.
 - 빈 바디(`{}`) 및 잘못된 JSON 요청은 `400 ErrorResponse`를 반환한다.
@@ -248,7 +254,8 @@ Content-Type: application/json
   "content": "골목 입구에 대형 쓰레기봉투가 쌓여 있어요.",
   "address": "대전 서구 둔산동 123",
   "status": "처리중",
-  "createdAt": "2026-12-19T12:00:00.000Z"
+  "createdAt": "2026-12-19T12:00:00.000Z",
+  "updatedAt": "2026-12-19T15:30:00.000Z"
 }
 ```
 

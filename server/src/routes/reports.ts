@@ -3,21 +3,37 @@ import { z } from 'zod';
 import {
   REPORT_STATUSES,
   REPORT_TYPES,
+  type CreateReportResponse,
   type ErrorResponse,
   type ReportStatus,
   type ReportType,
 } from '../../../shared/types';
-import { createReport, findReport, listReports, updateReportStatus } from '../store/reports';
+import { reportStore } from '../store/reports';
 import { parseId } from '../utils/parseId';
+import {
+  createViewToken,
+  hashViewToken,
+  isReportOwner,
+  toOwnerReport,
+  toPublicReport,
+} from '../utils/reportAccess';
 
 // /api/reports 아래의 주소들을 담당하는 라우터
 export const reportsRouter = Router();
 
 const INVALID_ID = '유효하지 않은 신고 ID입니다.';
 const NOT_FOUND = '신고를 찾을 수 없습니다.';
+const INVALID_LOCATION = '위치 좌표가 올바르지 않습니다.';
 const INVALID_STATUS = "status 값은 '접수', '처리중', '완료' 중 하나여야 합니다.";
 
 // ---- 입력 검사 규칙 (zod) ----
+const coordinate = (max: number) =>
+  z
+    .number({ error: INVALID_LOCATION })
+    .min(-max, { error: INVALID_LOCATION })
+    .max(max, { error: INVALID_LOCATION })
+    .optional();
+
 // z.object는 정의하지 않은 필드(예: urgency)를 자동으로 버린다 → "urgency는 무시" 규칙이 저절로 지켜짐
 const createReportSchema = z.object({
   type: z.enum(REPORT_TYPES as [ReportType, ...ReportType[]], {
@@ -31,6 +47,8 @@ const createReportSchema = z.object({
     .string({ error: '주소를 입력해 주세요.' })
     .trim()
     .min(1, { error: '주소를 입력해 주세요.' }),
+  lat: coordinate(90),
+  lng: coordinate(180),
 });
 
 const updateStatusSchema = z.object({
@@ -42,19 +60,33 @@ function sendError(res: import('express').Response, code: number, message: strin
   res.status(code).json(body);
 }
 
-// POST /api/reports → 201 + 저장된 Report
-reportsRouter.post('/', (req, res) => {
+// async 함수에서 오류가 나면 Express 5가 app.ts의 에러 처리 미들웨어로 넘겨 준다 → try/catch가 필요 없다
+
+// POST /api/reports → 201 + 저장된 Report + viewToken(이 응답에서 한 번만)
+reportsRouter.post('/', async (req, res) => {
   const parsed = createReportSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
     sendError(res, 400, parsed.error.issues[0].message); // 첫 번째 문제만 알려 준다
     return;
   }
-  res.status(201).json(createReport(parsed.data));
+
+  const { lat, lng, ...rest } = parsed.data;
+  const hasLocation = lat !== undefined && lng !== undefined; // 하나만 오면 둘 다 버린다
+  const viewToken = createViewToken();
+  const report = await reportStore.create({
+    ...rest,
+    ...(hasLocation ? { lat, lng } : {}),
+    viewTokenHash: hashViewToken(viewToken),
+  });
+
+  const body: CreateReportResponse = { ...toOwnerReport(report), viewToken };
+  res.status(201).json(body);
 });
 
 // GET /api/reports?type=&status= → Report[]
 // 미전달이나 빈 문자열("")은 필터 제외, 목록에 없는 값이면 400
-reportsRouter.get('/', (req, res) => {
+// 아직 누구나 부를 수 있으므로 좌표를 뺀다. 담당자 확인이 생기면 담당자에게만 넣는다
+reportsRouter.get('/', async (req, res) => {
   const { type, status } = req.query;
 
   const isValid = (value: unknown, allowed: readonly string[]) =>
@@ -65,36 +97,37 @@ reportsRouter.get('/', (req, res) => {
     return;
   }
 
-  res.json(
-    listReports({
-      type: type ? (type as ReportType) : undefined,
-      status: status ? (status as ReportStatus) : undefined,
-    }),
-  );
+  const reports = await reportStore.list({
+    type: type ? (type as ReportType) : undefined,
+    status: status ? (status as ReportStatus) : undefined,
+  });
+  res.json(reports.map(toPublicReport));
 });
 
 // GET /api/reports/:id → Report (형식 오류 400, 없으면 404)
-reportsRouter.get('/:id', (req, res) => {
+// X-Report-Token이 맞을 때만 좌표를 넣는다. 틀려도 오류가 아니라 좌표만 빼고 200
+reportsRouter.get('/:id', async (req, res) => {
   const id = parseId(req.params.id);
   if (id === null) return sendError(res, 400, INVALID_ID);
 
-  const report = findReport(id);
+  const report = await reportStore.find(id);
   if (!report) return sendError(res, 404, NOT_FOUND);
 
-  res.json(report);
+  const isOwner = isReportOwner(report, req.get('X-Report-Token'));
+  res.json(isOwner ? toOwnerReport(report) : toPublicReport(report));
 });
 
 // PATCH /api/reports/:id (body: { status }) → 바뀐 Report
 // 역방향 변경(완료 → 접수)과 같은 상태 재요청도 허용 (API.md 확정 정책)
-reportsRouter.patch('/:id', (req, res) => {
+reportsRouter.patch('/:id', async (req, res) => {
   const id = parseId(req.params.id);
   if (id === null) return sendError(res, 400, INVALID_ID);
 
   const parsed = updateStatusSchema.safeParse(req.body ?? {});
   if (!parsed.success) return sendError(res, 400, INVALID_STATUS);
 
-  const report = updateReportStatus(id, parsed.data.status);
+  const report = await reportStore.updateStatus(id, parsed.data.status);
   if (!report) return sendError(res, 404, NOT_FOUND);
 
-  res.json(report);
+  res.json(toPublicReport(report));
 });
