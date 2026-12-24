@@ -61,7 +61,7 @@ export function MyReportPage() {
 
     setSavedLoading(true);
     setSavedNotice(null);
-    const results = await Promise.allSettled(ids.map((id) => getReportOptional(id)));
+    const results = await Promise.allSettled(ids.map((id) => getReport(id)));
 
     const found: Report[] = [];
     const missingIds: number[] = [];
