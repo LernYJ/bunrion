@@ -1,5 +1,5 @@
 import app from './app';
-import { seedReports } from './store/reports';
+import { seedReports } from './store/memoryReports';
 
 seedReports(); // 시연용 샘플 제보 4건 (테스트에는 들어가지 않음)
 

@@ -1,5 +1,6 @@
 import type {
   CreateReportBody,
+  CreateReportResponse,
   Report,
   ReportStatus,
   ReportType,
@@ -13,8 +14,11 @@ function sortByCreatedAtDesc(reports: Report[]): Report[] {
   );
 }
 
-/** 신고 등록. 서버가 id·상태·시각을 채운 신고를 돌려준다. 입력이 잘못되면 서버 메시지로 throw. */
-export async function createReport(data: CreateReportBody): Promise<Report> {
+/**
+ * 신고 등록. 서버가 id·상태·시각을 채운 신고를 돌려준다. 입력이 잘못되면 서버 메시지로 throw.
+ * 응답의 viewToken은 이때 한 번만 온다. 저장해 두었다가 getReport에 넘기면 좌표까지 볼 수 있다.
+ */
+export async function createReport(data: CreateReportBody): Promise<CreateReportResponse> {
   const res = await fetch('/api/reports', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -26,7 +30,7 @@ export async function createReport(data: CreateReportBody): Promise<Report> {
     );
   }
 
-  return (await res.json()) as Report;
+  return (await res.json()) as CreateReportResponse;
 }
 
 export type GetReportsFilter = {
@@ -58,13 +62,18 @@ export async function getReports(filter?: GetReportsFilter): Promise<Report[]> {
   return sortByCreatedAtDesc(data);
 }
 
-/** 신고 상세. 잘못된 id이거나 없는 신고면 null. */
-export async function getReport(id: number): Promise<Report | null> {
+/**
+ * 신고 상세. 잘못된 id이거나 없는 신고면 null.
+ * viewToken이 맞으면 lat, lng가 함께 온다. 없거나 틀려도 오류는 아니고 그 칸만 빠진다.
+ */
+export async function getReport(id: number, viewToken?: string): Promise<Report | null> {
   if (!Number.isInteger(id) || id <= 0) {
     return null;
   }
 
-  const res = await fetch(`/api/reports/${id}`);
+  const res = await fetch(`/api/reports/${id}`, {
+    headers: viewToken ? { 'X-Report-Token': viewToken } : {},
+  });
   if (res.status === 400 || res.status === 404) {
     return null;
   }
