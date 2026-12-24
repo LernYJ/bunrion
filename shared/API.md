@@ -4,18 +4,36 @@
 
 ## 공통 규칙
 
-- 요청과 응답 본문은 모두 JSON (`Content-Type: application/json`)
+- 요청과 응답 본문은 모두 JSON (`Content-Type: application/json`). 단, 사진 올리기(7번)의 요청 본문만 JPEG 파일
 - 실패 응답은 항상 `{ "error": "메시지" }` 모양 (`ErrorResponse`)
 - `createdAt`은 ISO 8601 문자열 (예: `"2026-12-19T12:00:00.000Z"`)
 
-| 메서드 | 주소 | 성공 응답 | 실패 응답 |
-|---|---|---|---|
-| GET | `/api/items?q=검색어` | 200 `Item[]` | — |
-| GET | `/api/items/:id` | 200 `Item` | 400, 404 |
-| POST | `/api/reports` | 201 `Report` | 400 |
-| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400 |
-| GET | `/api/reports/:id` | 200 `Report` | 400, 404 |
-| PATCH | `/api/reports/:id` | 200 `Report` | 400, 404 |
+| 메서드 | 주소 | 성공 응답 | 실패 응답 | 🔜 아직 서버에 없는 부분 |
+|---|---|---|---|---|
+| GET | `/api/items?q=검색어` | 200 `Item[]` | — | — |
+| GET | `/api/items/:id` | 200 `Item` | 400, 404 | — |
+| POST | `/api/reports` | 201 `CreateReportResponse` | 400 | 좌표, 사진, `viewToken` |
+| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 🔜 401 | 담당자 확인 |
+| GET | `/api/reports/:id` | 200 `Report` | 400, 404 | 사진·좌표 공개 규칙 |
+| PATCH | `/api/reports/:id` | 200 `Report` | 400, 404, 🔜 401 | 담당자 확인, `updatedAt` |
+| POST | `/api/photos` | 🔜 201 `UploadPhotoResponse` | 400, 413 | 전부 |
+| POST | `/api/admin/login` | 🔜 200 `AdminLoginResponse` | 400, 401 | 전부 |
+
+**🔜는 약속만 정했고 아직 동작하지 않는다는 뜻이다.** 지금 서버는 모르는 칸을 오류 없이 버린다. 예를 들어 `lat`을 보내도 201이 오지만 저장되지 않는다. 기능을 만드는 PR에서 그 줄의 🔜를 함께 지운다.
+
+## 사진·좌표 공개 규칙 🔜
+
+제보 번호는 1, 2, 3처럼 이어져서 남의 번호를 쉽게 맞힐 수 있다. 그래서 사진과 좌표는 아래 두 사람에게만 준다.
+
+| 누가 | 요청 헤더 | 어떻게 얻나 |
+|---|---|---|
+| 제보한 사람 | `X-Report-Token: <viewToken>` | 신고 등록 응답에서 한 번만 받는다 |
+| 담당자 | `Authorization: Bearer <accessToken>` | 담당자 로그인(8번) |
+
+- 열쇠가 없거나 틀리면 신고 상세는 오류 없이 `lat`, `lng`, `photoUrls`만 빼고 준다. `photoCount`는 누구에게나 준다.
+- `photoUrls`는 잠깐만 쓸 수 있는 주소다. 저장해 두지 말고, 만료되면 신고 상세를 다시 조회한다.
+- 신고 목록에는 `photoUrls`를 넣지 않는다. 사진이 있는지는 `photoCount`로 표시한다.
+- `viewToken`은 신고 등록 응답에만 있다. 목록, 상세, 상태 변경 응답에는 절대 넣지 않는다.
 
 ---
 
@@ -50,6 +68,8 @@ GET /api/items?q=페트
 
 ## 2. 품목 상세 — `GET /api/items/:id`
 
+`where`, `steps`, `sourceName`, `sourceUrl`은 선택 칸이다. 아직 채우지 않은 품목에는 칸 자체가 없으므로, 화면은 없을 때 `howTo`와 `caution`만 보여 준다. `steps[].icon`은 `STEP_ICONS` 12개 중 하나다. 검색(1번) 결과에도 같은 칸이 들어 있다.
+
 **요청**
 ```
 GET /api/items/1
@@ -63,7 +83,16 @@ GET /api/items/1
   "category": "플라스틱",
   "howTo": "내용물을 비우고 라벨을 떼어 찌그러뜨려 배출",
   "caution": "뚜껑은 따로 분리",
-  "isCommonMistake": true
+  "isCommonMistake": true,
+  "where": "투명 페트병 전용 수거함",
+  "steps": [
+    { "icon": "empty", "text": "내용물을 비워요" },
+    { "icon": "remove", "text": "라벨을 떼요" },
+    { "icon": "flatten", "text": "납작하게 눌러요" },
+    { "icon": "bin", "text": "전용 수거함에 넣어요" }
+  ],
+  "sourceName": "대전광역시청",
+  "sourceUrl": "https://www.daejeon.go.kr/"
 }
 ```
 
@@ -84,6 +113,13 @@ GET /api/items/1
 서버가 `id`, `status`(`"접수"`), `createdAt`을 채워서 저장한다. 클라이언트가 `urgency`를 전달하더라도 무시하며, 미지정 시 응답 객체에서 `urgency` 키를 생략한다.
 - `type`은 `REPORT_TYPES`(`'무단투기' | '오배출' | '수거누락' | '기타'`) 중 하나여야 하며, 그 외 값이면 `400 ErrorResponse`를 반환한다.
 - `content`와 `address`는 빈 문자열 또는 공백만 있는 경우(`.trim().length === 0`) 모두 `400 ErrorResponse`로 차단한다.
+
+**좌표와 사진 (모두 선택) 🔜**
+- `lat`은 -90~90, `lng`는 -180~180 사이의 숫자. 벗어나면 400
+- `lat`과 `lng` 중 하나만 오면 둘 다 저장하지 않는다 (제보 자체는 접수한다).
+- **실제로 얻은 좌표만 보낸다.** 위치를 못 얻었을 때 시청이나 구청 좌표를 대신 넣지 않는다. 주소를 직접 고치면 `lat`, `lng`를 지운다. 담당자가 엉뚱한 곳으로 가게 되기 때문이다.
+- `photoIds`는 사진 올리기(7번)에서 받은 번호로 최대 3개. 4개 이상이거나, 없는 번호이거나, 다른 제보에 이미 쓴 번호이면 400
+- 응답에는 `viewToken`이 한 번만 들어 있다. 화면은 이 값을 브라우저에 저장해 두고, 없을 때도 멈추지 않아야 한다.
 
 **요청**
 ```
@@ -117,6 +153,9 @@ Content-Type: application/json
 ---
 
 ## 4. 신고 목록 — `GET /api/reports?type=&status=`
+
+- 🔜 담당자만 볼 수 있다. `Authorization: Bearer <accessToken>`이 없거나 틀리면 401
+- 🔜 좌표가 있으면 `lat`, `lng`, 사진이 있으면 `photoCount`가 들어 있다. `photoUrls`는 없다.
 
 - `type`, `status`는 둘 다 선택. 미전달이거나 빈 문자열(`""`)이면 해당 조건은 필터에서 제외하고 `200`을 반환한다.
 - 둘 다 유효한 값으로 넣으면 두 조건을 모두 만족하는 것만 돌려준다.
@@ -154,6 +193,8 @@ GET /api/reports?type=무단투기&status=접수
 
 ## 5. 신고 상세 — `GET /api/reports/:id`
 
+🔜 `X-Report-Token`이 맞거나 담당자일 때만 `lat`, `lng`, `photoUrls`가 들어 있다 (위 '사진·좌표 공개 규칙').
+
 **요청**
 ```
 GET /api/reports/7
@@ -184,6 +225,9 @@ GET /api/reports/7
 ---
 
 ## 6. 신고 상태 변경 — `PATCH /api/reports/:id`
+
+- 🔜 담당자만 할 수 있다. `Authorization: Bearer <accessToken>`이 없거나 틀리면 401
+- 🔜 성공하면 `updatedAt`에 바꾼 시각이 들어간다.
 
 - `접수 ↔ 처리중 ↔ 완료` 역방향 변경과 동일 상태 재요청을 모두 `200`으로 허용한다.
 - 빈 바디(`{}`) 및 잘못된 JSON 요청은 `400 ErrorResponse`를 반환한다.
@@ -216,6 +260,71 @@ Content-Type: application/json
 **응답 404** — 해당 id가 없을 때
 ```json
 { "error": "신고를 찾을 수 없습니다." }
+```
+
+---
+
+## 7. 사진 올리기 — `POST /api/photos` 🔜
+
+사진을 먼저 한 장씩 올려 번호(`photoId`)를 받고, 그 번호를 신고 등록(3번)의 `photoIds`에 넣는다.
+
+- 본문은 JPEG 파일 그대로, 3MB(`MAX_PHOTO_BYTES`) 이하
+- 화면은 올리기 전에 사진을 줄여서 JPEG로 다시 만든다. 이때 사진 속 위치 정보(EXIF)도 없어진다.
+- 서버는 `Content-Type`만 믿지 않고 실제 JPEG인지 다시 확인한다.
+
+**요청**
+```
+POST /api/photos
+Content-Type: image/jpeg
+
+(JPEG 파일)
+```
+
+**응답 201**
+```json
+{ "photoId": "0b8f6c1e-5d0a-4c55-9a0e-2f6f0f1f7a11" }
+```
+
+**응답 400** — 비어 있거나 JPEG가 아닐 때
+```json
+{ "error": "JPEG 사진만 올릴 수 있습니다." }
+```
+
+**응답 413** — 3MB를 넘을 때
+```json
+{ "error": "사진은 3MB 이하만 올릴 수 있습니다." }
+```
+
+---
+
+## 8. 담당자 로그인 — `POST /api/admin/login` 🔜
+
+**요청**
+```
+POST /api/admin/login
+Content-Type: application/json
+
+{ "email": "담당자 이메일", "password": "비밀번호" }
+```
+
+**응답 200**
+```json
+{ "accessToken": "..." }
+```
+
+**응답 400** — 이메일이나 비밀번호가 비었을 때
+```json
+{ "error": "이메일과 비밀번호를 입력해 주세요." }
+```
+
+**응답 401** — 이메일이나 비밀번호가 틀렸을 때 (어느 쪽이 틀렸는지는 알려 주지 않는다)
+```json
+{ "error": "이메일 또는 비밀번호가 올바르지 않습니다." }
+```
+
+담당자만 쓰는 주소(4번, 6번)에서 토큰이 없거나 만료됐을 때의 401
+```json
+{ "error": "담당자 로그인이 필요합니다." }
 ```
 
 ---
