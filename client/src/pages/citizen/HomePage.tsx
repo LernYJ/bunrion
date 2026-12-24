@@ -82,7 +82,12 @@ export function HomePage() {
       <TextField
         label="품목 검색"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          const next = e.target.value;
+          setQuery(next);
+          // 검색을 시작하면 분류 선택을 풀고 전체 품목에서 찾는다.
+          if (wasteType && next.trim()) setSearchParams({}, { replace: true });
+        }}
         placeholder="예: 페트병, 아이스팩"
         fullWidth
         slotProps={{
