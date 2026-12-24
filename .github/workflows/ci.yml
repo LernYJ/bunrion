@@ -54,3 +54,47 @@ jobs:
 
       - name: Test
         run: npm test
+
+  # main에 합쳐진 뒤, 위 두 검사가 모두 통과했을 때만 Azure에 배포한다.
+  # AZURE_WEBAPP_NAME 변수를 등록하기 전에는 건너뛴다.
+  deploy:
+    needs: [client, server]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_WEBAPP_NAME != ''
+    runs-on: ubuntu-latest
+    # 연달아 머지해도 배포가 겹치지 않게 한 번에 하나씩 실행한다
+    concurrency: deploy-production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Build client
+        working-directory: client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build server
+        working-directory: server
+        run: |
+          npm ci
+          npm run build
+          npm prune --omit=dev
+
+      # 실행에 필요한 것만 deploy 폴더에 모은다. 화면은 public 폴더에 넣는다.
+      - name: Assemble package
+        run: |
+          mkdir deploy
+          cp -r server/dist server/node_modules server/package.json server/package-lock.json deploy/
+          cp -r client/dist deploy/public
+
+      - name: Deploy to Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: deploy
