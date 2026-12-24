@@ -1,4 +1,4 @@
-// 품목 6개 고정 필드(name, category, howTo, caution, isCommonMistake)만으로
+﻿// 품목 6개 고정 필드(name, category, howTo, caution, isCommonMistake)만으로
 // 1초 결론 배너 · 4원칙 행동 스텝 · 번호형 단계 · 주의 포인트 분류를 파생하는 순수 유틸
 
 import type { Item } from '../../../../shared/types';

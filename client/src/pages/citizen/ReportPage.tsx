@@ -1,4 +1,4 @@
-// 화면 3 · 제보하기 (/report)
+﻿// 화면 3 · 제보하기 (/report)
 // 배치: 종류 → 원터치 상황 칩 + 내용 → 사진(촬영 로그·스탬프) → 위치(주소 검색·GPS·지도·관할구) → 제출
 
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';

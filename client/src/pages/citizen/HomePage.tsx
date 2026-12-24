@@ -1,4 +1,4 @@
-// 화면 1 · 홈·검색 (/)
+﻿// 화면 1 · 홈·검색 (/)
 // 배치: 홈 히어로(검색 + 추천 검색어) → 서비스 투트랙 바로가기(기본 홈) → 폐기물 분류 7타일(건수) → 품목 목록
 
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';

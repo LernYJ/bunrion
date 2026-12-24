@@ -1,4 +1,4 @@
-// 화면 2 · 품목 상세 (/items/:id)
+﻿// 화면 2 · 품목 상세 (/items/:id)
 // 배치: 이름·칩 → 1초 결론 배너 → 버리는 방법(4원칙 행동 스텝 + 번호 단계) → 주의할 점(금지 강조 + 구청 차이 바) → 액션 버튼
 
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
