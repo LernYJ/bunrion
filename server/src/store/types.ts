@@ -30,3 +30,8 @@ export type ReportStore = {
   find(id: number): Promise<StoredReport | undefined>;
   updateStatus(id: number, status: ReportStatus): Promise<StoredReport | undefined>;
 };
+
+/** 저장소(DB)와 연결되지 않거나 저장소가 거절했을 때. app.ts가 503과 한국어 안내로 바꾼다 */
+export class StorageError extends Error {
+  override name = 'StorageError';
+}

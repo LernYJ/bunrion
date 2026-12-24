@@ -10,6 +10,7 @@ import {
 import { itemsRouter } from './routes/items';
 import { reportsRouter } from './routes/reports';
 import { serveClient } from './serveClient';
+import { StorageError } from './store/types';
 
 export const SHARED_REPORT_SCHEMA_META: {
   reportTypes: readonly ReportType[];
@@ -47,7 +48,11 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     res.status(400).json({ error: '요청 JSON 형식이 올바르지 않습니다.' });
     return;
   }
-  console.error(err);
+  console.error(err); // 자세한 이유는 서버 기록에만 남긴다
+  if (err instanceof StorageError) {
+    res.status(503).json({ error: '제보 저장소에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+    return;
+  }
   res.status(500).json({ error: '서버 오류가 발생했습니다.' });
 });
 
