@@ -1,5 +1,5 @@
 // 화면 1 · 홈·검색 (/)
-// 배치: 검색창 → 폐기물 분류 칸 → 품목 수 → '자주 틀려요' 품목 → 나머지 품목
+// 배치: 검색창 → 추천 검색어 칩 → 폐기물 분류 칸(품목 수) → 품목 수 → '자주 틀려요' 품목 → 나머지 품목
 // 폐기물 분류 칸(또는 헤더 '품목 검색' 메뉴)에서 분류를 고르면 /?type=분류 로 바뀌고 그 분류의 품목만 보여 준다.
 
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -9,6 +9,7 @@ import {
   Box,
   Card,
   CardContent,
+  Chip,
   InputAdornment,
   List,
   ListItemButton,
@@ -18,7 +19,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import type { Item } from '../../../../shared/types';
 import { getItems } from '../../api/items';
@@ -27,9 +28,14 @@ import { CategoryChip, CommonMistakeChip } from './citizenUi';
 import { WasteTypeIcon, wasteTypeColors } from './WasteTypeIcon';
 import { WASTE_TYPES, parseWasteType, wasteTypeOf, type WasteType } from './wasteTypes';
 
+/** 추천 검색어. 눌렀을 때 결과가 나오도록 server/data/items.json 에 있는 품목 이름으로만 고른다. */
+const RECOMMENDED_KEYWORDS = ['아이스팩', '투명 페트병', '종이컵', '영수증', '건전지', '형광등'];
+
 export function HomePage() {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<Item[]>([]);
+  // 분류별 품목 수는 검색 결과가 아니라 전체 목록으로 센다. 아직 못 받았으면 null
+  const [allItems, setAllItems] = useState<Item[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -45,6 +51,8 @@ export function HomePage() {
     const timer = setTimeout(() => {
       getItems(q)
         .then((result) => {
+          // 전체 목록은 그 사이 검색을 시작했어도 품목 수에 쓸 수 있으므로 버리지 않는다.
+          if (!q) setAllItems(result);
           if (ignore) return;
           setItems(result);
           setError(null);
@@ -61,6 +69,14 @@ export function HomePage() {
       clearTimeout(timer);
     };
   }, [q]);
+
+  const typeCounts = useMemo(() => (allItems ? countByWasteType(allItems) : null), [allItems]);
+
+  const search = (next: string) => {
+    setQuery(next);
+    // 검색을 시작하면 분류 선택을 풀고 전체 품목에서 찾는다.
+    if (wasteType && next.trim()) setSearchParams({}, { replace: true });
+  };
 
   const shown = wasteType ? items.filter((item) => wasteTypeOf(item.category) === wasteType) : items;
   // '자주 틀려요' 품목을 위에, 나머지 품목을 그 아래에 둔다.
@@ -82,7 +98,7 @@ export function HomePage() {
       <TextField
         label="품목 검색"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => search(e.target.value)}
         placeholder="예: 페트병, 아이스팩"
         fullWidth
         slotProps={{
@@ -97,8 +113,11 @@ export function HomePage() {
         sx={{ '& .MuiInputBase-root': { bgcolor: 'background.paper' } }}
       />
 
+      <KeywordChips current={q} onSelect={search} />
+
       <WasteTypeTiles
         selected={wasteType}
+        counts={typeCounts}
         onSelect={(type) => setSearchParams(type === wasteType ? {} : { type })}
       />
 
@@ -142,6 +161,54 @@ export function HomePage() {
           </Stack>
         </Box>
       )}
+    </Stack>
+  );
+}
+
+/** 분류 7개마다 품목이 몇 개인지 센다. 품목이 없는 분류는 0 */
+function countByWasteType(items: Item[]): Record<WasteType, number> {
+  const counts = Object.fromEntries(WASTE_TYPES.map((type) => [type, 0])) as Record<WasteType, number>;
+  for (const item of items) counts[wasteTypeOf(item.category)] += 1;
+  return counts;
+}
+
+type KeywordChipsProps = {
+  current: string;
+  onSelect: (keyword: string) => void;
+};
+
+/** 추천 검색어 칩. 같은 칩을 다시 누르면 검색어가 지워진다. */
+function KeywordChips({ current, onSelect }: KeywordChipsProps) {
+  return (
+    <Stack
+      direction="row"
+      spacing={1}
+      useFlexGap
+      role="group"
+      aria-label="추천 검색어"
+      sx={{ flexWrap: 'wrap', alignItems: 'center' }}
+    >
+      <Typography variant="body2" color="text.secondary" aria-hidden sx={{ fontWeight: 600 }}>
+        추천 검색어
+      </Typography>
+      {RECOMMENDED_KEYWORDS.map((keyword) => {
+        const active = current === keyword;
+        return (
+          <Chip
+            key={keyword}
+            label={keyword}
+            variant="outlined"
+            aria-pressed={active}
+            onClick={() => onSelect(active ? '' : keyword)}
+            sx={{
+              bgcolor: active ? 'primary.light' : 'background.paper',
+              borderColor: active ? 'primary.main' : 'divider',
+              color: active ? 'primary.dark' : 'text.secondary',
+              fontWeight: active ? 700 : 500,
+            }}
+          />
+        );
+      })}
     </Stack>
   );
 }
@@ -207,11 +274,12 @@ function ItemSection({ title, description, items, highlight = false }: ItemSecti
 
 type WasteTypeTilesProps = {
   selected: WasteType | null;
+  counts: Record<WasteType, number> | null;
   onSelect: (type: WasteType) => void;
 };
 
 /** 폐기물 분류 칸 7개. 같은 칸을 다시 누르면 선택이 풀린다. */
-function WasteTypeTiles({ selected, onSelect }: WasteTypeTilesProps) {
+function WasteTypeTiles({ selected, counts, onSelect }: WasteTypeTilesProps) {
   return (
     <Box component="section">
       <Typography variant="h2" component="h2" sx={{ mb: 1.5 }}>
@@ -256,6 +324,14 @@ function WasteTypeTiles({ selected, onSelect }: WasteTypeTilesProps) {
               <WasteTypeIcon type={type} size={52} />
               <Typography variant="body2" sx={{ color: 'inherit', fontWeight: active ? 700 : 600, textAlign: 'center', wordBreak: 'keep-all' }}>
                 {type}
+              </Typography>
+              {/* 분류 이름이 두 줄이어도 품목 수는 칸 아래쪽에 나란히 맞춘다 */}
+              <Typography
+                component="span"
+                variant="body2"
+                sx={{ mt: 'auto', color: active ? 'inherit' : 'text.secondary', lineHeight: 1.2 }}
+              >
+                {counts ? `${counts[type]}개` : '\u00A0'}
               </Typography>
             </Box>
           );
