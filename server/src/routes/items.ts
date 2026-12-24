@@ -5,8 +5,9 @@ import { parseId } from '../utils/parseId';
 
 // /api/items 아래의 주소들을 담당하는 라우터
 // 품목 데이터: server/data/items.json (석현님 담당 파일)
-// Item[] 타입을 붙여 두면, JSON의 필드 이름이나 값 종류가 약속과 다를 때 타입 검사(CI)에서 바로 걸린다
-const items: Item[] = itemsData;
+// JSON의 글자는 타입이 그냥 string이라서 steps[].icon을 StepIcon으로 인정받지 못한다 → as로 알려 준다
+// 대신 as를 쓰면 잘못된 값도 타입 검사를 통과하므로, 데이터 검사는 items.test.ts가 맡는다
+const items = itemsData as Item[];
 
 export const itemsRouter = Router();
 
