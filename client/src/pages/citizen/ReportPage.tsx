@@ -180,6 +180,7 @@ export function ReportPage() {
               lng={coords?.lng}
               onAddressChange={handleAddressChange}
               onLocationChange={handleLocationChange}
+              onClearLocation={() => setCoords(undefined)}
               onAddressBlur={() => setTouched((t) => ({ ...t, address: true }))}
               error={touched.address && addressEmpty}
               helperText={touched.address && addressEmpty ? '주소를 입력해 주세요.' : ' '}

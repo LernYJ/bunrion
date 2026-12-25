@@ -138,11 +138,11 @@ export function buildKakaoMapUrl(
   return `https://map.kakao.com/?q=${encodeURIComponent(query)}`;
 }
 
-// Nominatim place_rank 26 이상 = 도로·건물 수준. 그보다 낮으면 구·동 전체의 중심점이라 쓰지 않는다.
-const MIN_PLACE_RANK = 26;
+// Nominatim place_rank 30 이상 = 건물 수준. 그보다 낮거나 숫자가 아니면 도로·구·동 대표 지점이라 쓰지 않는다.
+const MIN_PLACE_RANK = 30;
 
 /**
- * 한국어 주소 → 좌표 (Nominatim). 도로·건물 수준으로 찾았을 때만 좌표를 돌려준다.
+ * 한국어 주소 → 좌표 (Nominatim). 건물 수준으로 찾았을 때만 좌표를 돌려준다.
  * 못 찾으면 null — 시청·구청 좌표로 대신 채우지 않는다 (shared/API.md 3번 '좌표와 사진').
  */
 export async function geocodeAddressKo(
@@ -158,7 +158,7 @@ export async function geocodeAddressKo(
     const results = (await res.json()) as Array<{ lat?: string; lon?: string; place_rank?: number }>;
     const first = results[0];
     if (!first?.lat || !first?.lon) return null;
-    if (typeof first.place_rank === 'number' && first.place_rank < MIN_PLACE_RANK) return null;
+    if (typeof first.place_rank !== 'number' || first.place_rank < MIN_PLACE_RANK) return null;
     const lat = Number(first.lat);
     const lng = Number(first.lon);
     return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;

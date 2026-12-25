@@ -58,6 +58,9 @@ type DaumPostcodeData = {
   apartment?: string;
 };
 
+const REVERSE_GEOCODE_FAIL_TEXT =
+  '주소를 찾지 못해 좌표를 넣지 않았어요. 주소를 직접 입력해 주세요.';
+
 function hasCoords(lat?: number, lng?: number): boolean {
   return (
     typeof lat === 'number' &&
@@ -92,12 +95,14 @@ export function ReportLocationField({
   const markerRef = useRef<any>(null);
   const onLocationChangeRef = useRef(onLocationChange);
   const onAddressChangeRef = useRef(onAddressChange);
+  const onClearLocationRef = useRef(onClearLocation);
   const reverseSeqRef = useRef(0);
   const forwardSeqRef = useRef(0);
   const activeGpsSeqRef = useRef<number | null>(null);
 
   onLocationChangeRef.current = onLocationChange;
   onAddressChangeRef.current = onAddressChange;
+  onClearLocationRef.current = onClearLocation;
 
   const pinned = hasCoords(lat, lng);
   const centerLat = pinned ? lat! : DAEJEON_CENTER.lat;
@@ -107,14 +112,20 @@ export function ReportLocationField({
   const handlePinMoved = useCallback(async (nextLat: number, nextLng: number) => {
     forwardSeqRef.current += 1;
     const seq = ++reverseSeqRef.current;
-    onLocationChangeRef.current({ lat: nextLat, lng: nextLng });
+    onClearLocationRef.current?.();
+    setNotice(null);
 
     try {
       const resolved = await reverseGeocodeKo(nextLat, nextLng);
-      if (seq !== reverseSeqRef.current || !resolved) return;
-      onLocationChangeRef.current({ lat: nextLat, lng: nextLng, address: resolved });
+      if (seq !== reverseSeqRef.current) return;
+      if (resolved) {
+        onLocationChangeRef.current({ lat: nextLat, lng: nextLng, address: resolved });
+      } else {
+        setNotice({ severity: 'warning', text: REVERSE_GEOCODE_FAIL_TEXT });
+      }
     } catch {
-      // 역지오코딩 실패 시 핀 좌표만 유지한다.
+      if (seq !== reverseSeqRef.current) return;
+      setNotice({ severity: 'warning', text: REVERSE_GEOCODE_FAIL_TEXT });
     }
   }, []);
 
@@ -133,7 +144,7 @@ export function ReportLocationField({
           scrollWheelZoom: false,
         });
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 19,
         }).addTo(map);
@@ -254,6 +265,7 @@ export function ReportLocationField({
 
   const handleUseGps = () => {
     setNotice(null);
+    onClearLocationRef.current?.();
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setNotice({
         severity: 'warning',
@@ -275,7 +287,7 @@ export function ReportLocationField({
         }
         const nextLat = pos.coords.latitude;
         const nextLng = pos.coords.longitude;
-        onLocationChangeRef.current({ lat: nextLat, lng: nextLng });
+        onClearLocationRef.current?.();
 
         try {
           const resolved = await reverseGeocodeKo(nextLat, nextLng);
@@ -286,14 +298,14 @@ export function ReportLocationField({
           } else {
             setNotice({
               severity: 'warning',
-              text: '현재 위치 좌표는 확인했지만 주소로 바꾸지 못했어요. 아래 주소 칸에 도로명 주소를 직접 입력해 주세요.',
+              text: REVERSE_GEOCODE_FAIL_TEXT,
             });
           }
         } catch {
           if (gpsSeq !== reverseSeqRef.current) return;
           setNotice({
             severity: 'warning',
-            text: '현재 위치 좌표는 확인했지만 주소로 바꾸지 못했어요. 아래 주소 칸에 도로명 주소를 직접 입력해 주세요.',
+            text: REVERSE_GEOCODE_FAIL_TEXT,
           });
         } finally {
           if (activeGpsSeqRef.current === gpsSeq) {
@@ -336,6 +348,7 @@ export function ReportLocationField({
         onChange={(e) => {
           forwardSeqRef.current += 1;
           reverseSeqRef.current += 1;
+          setNotice(null);
           onClearLocation?.();
           onAddressChange(e.target.value);
         }}
@@ -370,7 +383,7 @@ export function ReportLocationField({
           </Button>
         </Stack>
         <Typography variant="caption" color="text.secondary">
-          현재 위치는 제보 위치를 정하는 데만 써요. 좌표는 제보 처리용으로만 저장돼요.
+          위치는 제보할 곳을 정하는 데만 써요. 좌표를 주소로 바꾸려고 OpenStreetMap에 보내요.
         </Typography>
       </Stack>
 
