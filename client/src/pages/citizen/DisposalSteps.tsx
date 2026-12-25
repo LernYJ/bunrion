@@ -29,7 +29,7 @@ const STEP_PICTURE: Record<StepIcon, { alt: string; Fallback: SvgIconComponent }
   wrap: { alt: '신문지로 싸는 모습', Fallback: NewspaperOutlinedIcon },
   tape: { alt: '테이프로 감싸는 모습', Fallback: Inventory2OutlinedIcon },
   tie: { alt: '끈으로 묶는 모습', Fallback: LinkOutlinedIcon },
-  bag: { alt: '종량제봉투에 넣는 모습', Fallback: ShoppingBagOutlinedIcon },
+  bag: { alt: '봉투에 담는 모습', Fallback: ShoppingBagOutlinedIcon },
   bin: { alt: '전용 수거함에 넣는 모습', Fallback: RecyclingOutlinedIcon },
   call: { alt: '구청에 신청하는 모습', Fallback: PhoneOutlinedIcon },
   sticker: { alt: '신고 스티커를 붙이는 모습', Fallback: LocalOfferOutlinedIcon },
@@ -99,7 +99,7 @@ function StepCut({ step, number }: { step: DisposalStep; number: number }) {
         {number}
       </Box>
       <StepPicture icon={step.icon} />
-      <Typography sx={{ fontWeight: 600 }}>{step.text}</Typography>
+      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{step.text}</Typography>
     </Box>
   );
 }
