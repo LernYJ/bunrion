@@ -6,6 +6,7 @@ import type {
   ReportType,
   UpdateReportStatusBody,
 } from '../../../shared/types';
+import { adminHeaders, expireAdminSession } from './admin';
 import { extractApiErrorMessage } from './http';
 
 function sortByCreatedAtDesc(reports: Report[]): Report[] {
@@ -38,7 +39,10 @@ export type GetReportsFilter = {
   type?: ReportType | '';
 };
 
-/** 신고 목록 (최신순). 조건을 비우면 전체 목록. */
+/**
+ * 신고 목록 (최신순). 조건을 비우면 전체 목록. 담당자용이라 저장된 토큰을 함께 보낸다.
+ * 401이면 저장된 토큰을 지우고 throw한다 → 화면은 로그인 화면으로 보낸다.
+ */
 export async function getReports(filter?: GetReportsFilter): Promise<Report[]> {
   const searchParams = new URLSearchParams();
   if (filter?.status) {
@@ -51,7 +55,11 @@ export async function getReports(filter?: GetReportsFilter): Promise<Report[]> {
   const queryString = searchParams.toString();
   const url = queryString ? `/api/reports?${queryString}` : '/api/reports';
 
-  const res = await fetch(url);
+  const headers = adminHeaders();
+  const res = await fetch(url, { headers });
+  if (res.status === 401) {
+    expireAdminSession(headers);
+  }
   if (!res.ok) {
     throw new Error(
       await extractApiErrorMessage(res, `제보 목록을 불러오지 못했습니다. (HTTP ${res.status})`),
@@ -64,7 +72,7 @@ export async function getReports(filter?: GetReportsFilter): Promise<Report[]> {
 
 /**
  * 신고 상세. 잘못된 id이거나 없는 신고면 null.
- * viewToken이 맞으면 lat, lng가 함께 온다. 없거나 틀려도 오류는 아니고 그 칸만 빠진다.
+ * viewToken이 맞거나 담당자로 로그인했으면 lat, lng가 함께 온다. 둘 다 아니어도 오류는 아니고 그 칸만 빠진다.
  */
 export async function getReport(id: number, viewToken?: string): Promise<Report | null> {
   if (!Number.isInteger(id) || id <= 0) {
@@ -72,7 +80,7 @@ export async function getReport(id: number, viewToken?: string): Promise<Report 
   }
 
   const res = await fetch(`/api/reports/${id}`, {
-    headers: viewToken ? { 'X-Report-Token': viewToken } : {},
+    headers: { ...adminHeaders(), ...(viewToken ? { 'X-Report-Token': viewToken } : {}) },
   });
   if (res.status === 400 || res.status === 404) {
     return null;
@@ -86,18 +94,22 @@ export async function getReport(id: number, viewToken?: string): Promise<Report 
   return (await res.json()) as Report;
 }
 
-/** 신고 처리 상태 변경. 없는 신고면 null. */
+/** 신고 처리 상태 변경 (담당자용). 없는 신고면 null. 401이면 저장된 토큰을 지우고 throw한다. */
 export async function updateReportStatus(
   id: number,
   status: ReportStatus,
 ): Promise<Report | null> {
+  const headers = adminHeaders();
   const body: UpdateReportStatusBody = { status };
   const res = await fetch(`/api/reports/${id}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
 
+  if (res.status === 401) {
+    expireAdminSession(headers);
+  }
   if (res.status === 404) {
     return null;
   }

@@ -6,7 +6,7 @@
 
 - 요청과 응답 본문은 모두 JSON (`Content-Type: application/json`). 단, 사진 올리기(7번)의 요청 본문만 JPEG 파일
 - 실패 응답은 항상 `{ "error": "메시지" }` 모양 (`ErrorResponse`)
-- 제보(3~6번)는 저장소(DB)에 연결하지 못하면 503. 화면은 `error` 문장을 그대로 보여 주면 된다
+- 제보(3~6번)는 저장소(DB)에, 담당자 로그인(8번)과 담당자 토큰 확인은 로그인 서비스에 연결하지 못하면 503. 화면은 `error` 문장을 그대로 보여 주면 된다
 - `createdAt`은 ISO 8601 문자열 (예: `"2026-12-19T12:00:00.000Z"`)
 
 | 메서드 | 주소 | 성공 응답 | 실패 응답 | 🔜 아직 서버에 없는 부분 |
@@ -14,11 +14,11 @@
 | GET | `/api/items?q=검색어` | 200 `Item[]` | — | — |
 | GET | `/api/items/:id` | 200 `Item` | 400, 404 | — |
 | POST | `/api/reports` | 201 `CreateReportResponse` | 400 | 사진 |
-| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 🔜 401 | 담당자 확인, 좌표, 사진 장수 |
-| GET | `/api/reports/:id` | 200 `Report` | 400, 404 | 사진, 담당자에게 좌표 주기 |
-| PATCH | `/api/reports/:id` | 200 `Report` | 400, 404, 🔜 401 | 담당자 확인 |
+| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 401 | 토큰이 없을 때 막기, 사진 장수 |
+| GET | `/api/reports/:id` | 200 `Report` | 400, 404 | 사진 |
+| PATCH | `/api/reports/:id` | 200 `Report` | 400, 401, 404 | 토큰이 없을 때 막기 |
 | POST | `/api/photos` | 🔜 201 `UploadPhotoResponse` | 400, 413 | 전부 |
-| POST | `/api/admin/login` | 🔜 200 `AdminLoginResponse` | 400, 401 | 전부 |
+| POST | `/api/admin/login` | 200 `AdminLoginResponse` | 400, 401, 429 | — |
 
 **🔜는 약속만 정했고 아직 동작하지 않는다는 뜻이다.** 지금 서버는 모르는 칸을 오류 없이 버린다. 예를 들어 `photoIds`를 보내도 201이 오지만 저장되지 않는다. 기능을 만드는 PR에서 그 줄의 🔜를 함께 지운다.
 
@@ -29,10 +29,11 @@
 | 누가 | 요청 헤더 | 어떻게 얻나 |
 |---|---|---|
 | 제보한 사람 | `X-Report-Token: <viewToken>` | 신고 등록 응답에서 한 번만 받는다 |
-| 담당자 🔜 | `Authorization: Bearer <accessToken>` | 담당자 로그인(8번) |
+| 담당자 | `Authorization: Bearer <accessToken>` | 담당자 로그인(8번) |
 
-- **담당자 확인이 생기기 전까지는** 목록과 상태 변경 응답에서도 좌표를 뺀다. 지금은 누구나 부를 수 있기 때문이다.
-- 열쇠가 없거나 틀리면 신고 상세는 오류 없이 `lat`, `lng`, `photoUrls`만 빼고 준다. `photoCount`는 누구에게나 준다.
+- 목록과 상태 변경 응답의 좌표는 담당자로 확인됐을 때만 넣는다.
+- 🔜 **임시:** 담당자 화면이 토큰을 보내기 전까지, 목록과 상태 변경은 `Authorization` 헤더가 아예 없으면 막지 않고 좌표만 뺀다. 헤더가 있는데 틀리면 지금도 401이다. 화면이 바뀐 다음 PR에서 헤더가 없을 때도 401로 막는다.
+- 열쇠나 담당자 토큰이 없거나 틀리면 신고 상세는 (401이 아니라) 오류 없이 `lat`, `lng`, `photoUrls`만 빼고 준다. `photoCount`는 누구에게나 준다.
 - `photoUrls`는 잠깐만 쓸 수 있는 주소다. 저장해 두지 말고, 만료되면 신고 상세를 다시 조회한다.
 - 신고 목록에는 `photoUrls`를 넣지 않는다. 사진이 있는지는 `photoCount`로 표시한다.
 - `viewToken`은 신고 등록 응답에만 있다. 목록, 상세, 상태 변경 응답에는 절대 넣지 않는다.
@@ -161,8 +162,8 @@ Content-Type: application/json
 
 ## 4. 신고 목록 — `GET /api/reports?type=&status=`
 
-- 🔜 담당자만 볼 수 있다. `Authorization: Bearer <accessToken>`이 없거나 틀리면 401
-- 🔜 좌표가 있으면 `lat`, `lng`, 사진이 있으면 `photoCount`가 들어 있다. `photoUrls`는 없다.
+- 담당자만 볼 수 있다. `Authorization: Bearer <accessToken>`이 틀리면 401 (🔜 없을 때도 401)
+- 좌표가 있으면 `lat`, `lng`, 🔜 사진이 있으면 `photoCount`가 들어 있다. `photoUrls`는 없다.
 
 - `type`, `status`는 둘 다 선택. 미전달이거나 빈 문자열(`""`)이면 해당 조건은 필터에서 제외하고 `200`을 반환한다.
 - 둘 다 유효한 값으로 넣으면 두 조건을 모두 만족하는 것만 돌려준다.
@@ -200,7 +201,7 @@ GET /api/reports?type=무단투기&status=접수
 
 ## 5. 신고 상세 — `GET /api/reports/:id`
 
-`X-Report-Token`이 맞을 때만 `lat`, `lng`가 들어 있다. 🔜 담당자에게도 주고, `photoUrls`도 함께 준다 (위 '사진·좌표 공개 규칙').
+`X-Report-Token`이 맞거나 담당자 토큰이 맞을 때만 `lat`, `lng`가 들어 있다. 🔜 `photoUrls`도 함께 준다 (위 '사진·좌표 공개 규칙').
 
 **요청**
 ```
@@ -233,8 +234,8 @@ GET /api/reports/7
 
 ## 6. 신고 상태 변경 — `PATCH /api/reports/:id`
 
-- 🔜 담당자만 할 수 있다. `Authorization: Bearer <accessToken>`이 없거나 틀리면 401
-- 성공하면 `updatedAt`에 바꾼 시각이 들어간다.
+- 담당자만 할 수 있다. `Authorization: Bearer <accessToken>`이 틀리면 401 (🔜 없을 때도 401)
+- 성공하면 `updatedAt`에 바꾼 시각이 들어간다. 좌표가 있으면 `lat`, `lng`도 들어 있다.
 
 - `접수 ↔ 처리중 ↔ 완료` 역방향 변경과 동일 상태 재요청을 모두 `200`으로 허용한다.
 - 빈 바디(`{}`) 및 잘못된 JSON 요청은 `400 ErrorResponse`를 반환한다.
@@ -305,7 +306,11 @@ Content-Type: image/jpeg
 
 ---
 
-## 8. 담당자 로그인 — `POST /api/admin/login` 🔜
+## 8. 담당자 로그인 — `POST /api/admin/login`
+
+- 배포에서는 Supabase에 만든 계정 중 **담당자 표시(`app_metadata.role`이 `admin`)가 있는 계정만** 로그인된다.
+- 키가 없는 컴퓨터에서 `npm run dev`로 켜면 시연 계정(`server/src/auth/demoAuth.ts`)으로 로그인된다. 배포에서는 켜지지 않는다.
+- `accessToken`은 Supabase 기본 설정으로 1시간 동안 쓸 수 있다. 만료되면 목록과 상태 변경이 401을 주므로 다시 로그인한다.
 
 **요청**
 ```
@@ -328,6 +333,19 @@ Content-Type: application/json
 **응답 401** — 이메일이나 비밀번호가 틀렸을 때 (어느 쪽이 틀렸는지는 알려 주지 않는다)
 ```json
 { "error": "이메일 또는 비밀번호가 올바르지 않습니다." }
+```
+
+**응답 429** — 같은 곳(IP)에서 1분 안에 5번 틀린 뒤 또 시도할 때. `Retry-After` 헤더에 기다릴 초가 들어 있다
+```json
+{ "error": "로그인을 여러 번 시도했습니다. 42초 뒤에 다시 시도해 주세요." }
+```
+
+- 길어야 1분이면 풀리고, 성공하면 처음부터 다시 센다. 계정이 아니라 접속한 곳마다 세므로 다른 곳에 있는 담당자는 로그인할 수 있다.
+- 이미 로그인한 담당자의 요청은 막지 않는다. 같은 와이파이를 쓰는 사람들은 한 곳으로 센다.
+
+**응답 503** — 로그인 서비스에 연결하지 못했거나 서버에 설정이 빠졌을 때
+```json
+{ "error": "담당자 확인 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요." }
 ```
 
 담당자만 쓰는 주소(4번, 6번)에서 토큰이 없거나 만료됐을 때의 401

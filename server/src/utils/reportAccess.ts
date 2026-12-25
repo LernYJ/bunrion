@@ -40,7 +40,7 @@ export function toPublicReport(report: StoredReport): Report {
   };
 }
 
-/** 제보한 사람에게는 좌표까지 준다 */
-export function toOwnerReport(report: StoredReport): Report {
+/** 제보한 사람과 담당자에게는 좌표까지 준다. 열쇠(viewTokenHash)는 여기에도 넣지 않는다 */
+export function toFullReport(report: StoredReport): Report {
   return { ...toPublicReport(report), lat: report.lat, lng: report.lng };
 }
