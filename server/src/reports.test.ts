@@ -1,7 +1,8 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import app from './app';
-import { resetReports } from './store/memoryReports';
+import { memoryReports, resetReports } from './store/memoryReports';
+import { StorageError } from './store/types';
 
 const valid = { type: '무단투기', content: '골목에 쓰레기가 쌓여 있어요', address: '대전 서구 둔산동 1' };
 
@@ -184,5 +185,19 @@ describe('updatedAt', () => {
     await request(app).patch('/api/reports/1').send({ status: '처리중' });
     const saved = await request(app).get('/api/reports/1');
     expect(new Date(saved.body.updatedAt).toISOString()).toBe(saved.body.updatedAt);
+  });
+});
+
+describe('저장소에 연결하지 못했을 때', () => {
+  it('503과 한국어 안내를 주고, 자세한 오류 내용은 숨긴다', async () => {
+    const list = vi.spyOn(memoryReports, 'list').mockRejectedValueOnce(new StorageError('fetch failed'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await request(app).get('/api/reports');
+    list.mockRestore();
+    log.mockRestore();
+
+    expect(res.status).toBe(503);
+    expect(res.body.error).toContain('다시 시도해 주세요');
+    expect(res.text).not.toContain('fetch failed');
   });
 });
