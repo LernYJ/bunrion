@@ -7,6 +7,8 @@ import {
   type ReportStatus,
   type ReportType,
 } from '../../shared/types';
+import { AuthUnavailableError } from './auth/types';
+import { adminRouter } from './routes/admin';
 import { itemsRouter } from './routes/items';
 import { reportsRouter } from './routes/reports';
 import { serveClient } from './serveClient';
@@ -34,6 +36,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/items', itemsRouter);
 app.use('/api/reports', reportsRouter);
+app.use('/api/admin', adminRouter);
 
 // 배포할 때 server 옆 public 폴더에 넣어 둔 화면 파일을 함께 보여 준다 (반드시 API 라우터 뒤)
 serveClient(app, path.resolve(process.cwd(), 'public'));
@@ -51,6 +54,10 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err); // 자세한 이유는 서버 기록에만 남긴다
   if (err instanceof StorageError) {
     res.status(503).json({ error: '제보 저장소에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+    return;
+  }
+  if (err instanceof AuthUnavailableError) {
+    res.status(503).json({ error: '담당자 확인 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
     return;
   }
   res.status(500).json({ error: '서버 오류가 발생했습니다.' });
