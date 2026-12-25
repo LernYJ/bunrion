@@ -12,7 +12,7 @@ export type NewReport = Omit<CreateReportBody, 'photoIds'> & {
 
 /**
  * 저장소 안에 있는 제보. 좌표와 열쇠 정보까지 다 들어 있으므로 그대로 응답하면 안 된다.
- * 응답할 때는 반드시 utils/reportAccess.ts의 toPublicReport나 toOwnerReport를 거친다.
+ * 응답할 때는 반드시 utils/reportAccess.ts의 toPublicReport나 toFullReport를 거친다.
  */
 export type StoredReport = Omit<Report, 'photoCount' | 'photoUrls'> & {
   viewTokenHash: string | null; // 샘플 제보처럼 열쇠 없이 넣은 제보는 null
