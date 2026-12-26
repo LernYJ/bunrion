@@ -14,9 +14,9 @@
 | GET | `/api/items?q=검색어` | 200 `Item[]` | — | — |
 | GET | `/api/items/:id` | 200 `Item` | 400, 404 | — |
 | POST | `/api/reports` | 201 `CreateReportResponse` | 400 | 사진 |
-| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 401 | 토큰이 없을 때 막기, 사진 장수 |
+| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 401 | 사진 장수 |
 | GET | `/api/reports/:id` | 200 `Report` | 400, 404 | 사진 |
-| PATCH | `/api/reports/:id` | 200 `Report` | 400, 401, 404 | 토큰이 없을 때 막기 |
+| PATCH | `/api/reports/:id` | 200 `Report` | 400, 401, 404 | — |
 | POST | `/api/photos` | 🔜 201 `UploadPhotoResponse` | 400, 413 | 전부 |
 | POST | `/api/admin/login` | 200 `AdminLoginResponse` | 400, 401, 429 | — |
 
@@ -31,8 +31,7 @@
 | 제보한 사람 | `X-Report-Token: <viewToken>` | 신고 등록 응답에서 한 번만 받는다 |
 | 담당자 | `Authorization: Bearer <accessToken>` | 담당자 로그인(8번) |
 
-- 목록과 상태 변경 응답의 좌표는 담당자로 확인됐을 때만 넣는다.
-- 🔜 **임시:** 담당자 화면이 토큰을 보내기 전까지, 목록과 상태 변경은 `Authorization` 헤더가 아예 없으면 막지 않고 좌표만 뺀다. 헤더가 있는데 틀리면 지금도 401이다. 화면이 바뀐 다음 PR에서 헤더가 없을 때도 401로 막는다.
+- 목록과 상태 변경은 담당자만 할 수 있고, 응답에 좌표도 들어 있다.
 - 열쇠나 담당자 토큰이 없거나 틀리면 신고 상세는 (401이 아니라) 오류 없이 `lat`, `lng`, `photoUrls`만 빼고 준다. `photoCount`는 누구에게나 준다.
 - `photoUrls`는 잠깐만 쓸 수 있는 주소다. 저장해 두지 말고, 만료되면 신고 상세를 다시 조회한다.
 - 신고 목록에는 `photoUrls`를 넣지 않는다. 사진이 있는지는 `photoCount`로 표시한다.
@@ -162,7 +161,7 @@ Content-Type: application/json
 
 ## 4. 신고 목록 — `GET /api/reports?type=&status=`
 
-- 담당자만 볼 수 있다. `Authorization: Bearer <accessToken>`이 틀리면 401 (🔜 없을 때도 401)
+- 담당자만 볼 수 있다. `Authorization: Bearer <accessToken>`이 없거나 틀리면 401
 - 좌표가 있으면 `lat`, `lng`, 🔜 사진이 있으면 `photoCount`가 들어 있다. `photoUrls`는 없다.
 
 - `type`, `status`는 둘 다 선택. 미전달이거나 빈 문자열(`""`)이면 해당 조건은 필터에서 제외하고 `200`을 반환한다.
@@ -234,7 +233,7 @@ GET /api/reports/7
 
 ## 6. 신고 상태 변경 — `PATCH /api/reports/:id`
 
-- 담당자만 할 수 있다. `Authorization: Bearer <accessToken>`이 틀리면 401 (🔜 없을 때도 401)
+- 담당자만 할 수 있다. `Authorization: Bearer <accessToken>`이 없거나 틀리면 401
 - 성공하면 `updatedAt`에 바꾼 시각이 들어간다. 좌표가 있으면 `lat`, `lng`도 들어 있다.
 
 - `접수 ↔ 처리중 ↔ 완료` 역방향 변경과 동일 상태 재요청을 모두 `200`으로 허용한다.
