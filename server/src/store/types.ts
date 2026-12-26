@@ -5,8 +5,8 @@ import type {
   ReportType,
 } from '../../../shared/types';
 
-/** 저장할 새 제보. 사진(photoIds)은 사진 PR에서 추가한다 */
-export type NewReport = Omit<CreateReportBody, 'photoIds'> & {
+/** 저장할 새 제보 */
+export type NewReport = CreateReportBody & {
   viewTokenHash: string;
 };
 
@@ -15,6 +15,7 @@ export type NewReport = Omit<CreateReportBody, 'photoIds'> & {
  * 응답할 때는 반드시 utils/reportAccess.ts의 toPublicReport나 toFullReport를 거친다.
  */
 export type StoredReport = Omit<Report, 'photoCount' | 'photoUrls'> & {
+  photoIds?: string[];
   viewTokenHash: string | null; // 샘플 제보처럼 열쇠 없이 넣은 제보는 null
 };
 

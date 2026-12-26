@@ -10,6 +10,7 @@ import {
 import { AuthUnavailableError } from './auth/types';
 import { adminRouter } from './routes/admin';
 import { itemsRouter } from './routes/items';
+import { photosRouter } from './routes/photos';
 import { reportsRouter } from './routes/reports';
 import { serveClient } from './serveClient';
 import { StorageError } from './store/types';
@@ -25,6 +26,7 @@ export const SHARED_REPORT_SCHEMA_META: {
 export const app = express();
 
 app.use(cors());
+app.use('/api/photos', photosRouter);
 app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
@@ -45,9 +47,13 @@ serveClient(app, path.resolve(process.cwd(), 'public'));
 // 깨진 JSON 요청은 express.json()이 에러를 내는데, 그대로 두면 HTML 에러 페이지가 나간다
 // → 약속대로 { error } JSON으로 바꿔서 응답한다
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  const isJsonError =
-    typeof err === 'object' && err !== null && 'type' in err && err.type === 'entity.parse.failed';
-  if (isJsonError) {
+  const errType = typeof err === 'object' && err !== null && 'type' in err ? err.type : undefined;
+  const errStatus = typeof err === 'object' && err !== null && 'status' in err ? err.status : undefined;
+  if (errType === 'entity.too.large' || errStatus === 413) {
+    res.status(413).json({ error: '사진은 3MB 이하만 올릴 수 있습니다.' });
+    return;
+  }
+  if (errType === 'entity.parse.failed') {
     res.status(400).json({ error: '요청 JSON 형식이 올바르지 않습니다.' });
     return;
   }
