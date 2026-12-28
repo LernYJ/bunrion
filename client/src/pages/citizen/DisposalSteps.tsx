@@ -17,6 +17,7 @@ import WaterDropOutlinedIcon from '@mui/icons-material/WaterDropOutlined';
 import { Box, Card, CardContent, Link, Typography } from '@mui/material';
 import type { SvgIconComponent } from '@mui/icons-material';
 import { useState } from 'react';
+import { EmphasisText } from './EmphasisText';
 import type { DisposalStep, Item, StepIcon } from '../../../../shared/types';
 
 /** 그림 이름마다 대체 글(alt)과, 그림 파일이 없을 때 대신 보여 줄 MUI 아이콘 */
@@ -35,7 +36,8 @@ const STEP_PICTURE: Record<StepIcon, { alt: string; Fallback: SvgIconComponent }
   sticker: { alt: '신고 스티커를 붙이는 모습', Fallback: LocalOfferOutlinedIcon },
 };
 
-const PICTURE_SIZE = 72;
+/** 그림은 칸 너비에 맞춰 커지고, 이 크기보다 커지지는 않는다 */
+const PICTURE_SX = { width: '100%', maxWidth: 200, aspectRatio: '1 / 1', flexShrink: 0, borderRadius: 1, bgcolor: 'background.paper' };
 
 /** client/public/steps/이름.png 를 보여 주고, 파일이 없으면 MUI 아이콘으로 바꾼다. */
 function StepPicture({ icon }: { icon: StepIcon }) {
@@ -44,8 +46,8 @@ function StepPicture({ icon }: { icon: StepIcon }) {
 
   if (failed) {
     return (
-      <Box sx={{ width: PICTURE_SIZE, height: PICTURE_SIZE, flexShrink: 0, display: 'grid', placeItems: 'center' }}>
-        <Fallback titleAccess={alt} sx={{ fontSize: 48, color: 'primary.dark' }} />
+      <Box sx={{ ...PICTURE_SX, display: 'grid', placeItems: 'center' }}>
+        <Fallback titleAccess={alt} sx={{ fontSize: 72, color: 'primary.dark' }} />
       </Box>
     );
   }
@@ -55,7 +57,7 @@ function StepPicture({ icon }: { icon: StepIcon }) {
       src={`/steps/${icon}.png`}
       alt={alt}
       onError={() => setFailed(true)}
-      sx={{ width: PICTURE_SIZE, height: PICTURE_SIZE, flexShrink: 0, objectFit: 'contain' }}
+      sx={{ ...PICTURE_SX, objectFit: 'contain' }}
     />
   );
 }
@@ -70,8 +72,8 @@ function StepCut({ step, number }: { step: DisposalStep; number: number }) {
         flexDirection: 'column',
         alignItems: 'center',
         gap: 1,
-        px: 1,
-        py: 2,
+        p: 1,
+        pb: 2,
         borderRadius: 1, // theme 기준 12px (카드와 같은 모서리)
         bgcolor: 'primary.light',
         textAlign: 'center',
@@ -83,8 +85,8 @@ function StepCut({ step, number }: { step: DisposalStep; number: number }) {
         component="span"
         sx={{
           position: 'absolute',
-          top: 8,
-          left: 8,
+          top: 12,
+          left: 12,
           width: 24,
           height: 24,
           borderRadius: '50%',
@@ -99,7 +101,9 @@ function StepCut({ step, number }: { step: DisposalStep; number: number }) {
         {number}
       </Box>
       <StepPicture icon={step.icon} />
-      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{step.text}</Typography>
+      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+        <EmphasisText text={step.text} />
+      </Typography>
     </Box>
   );
 }
