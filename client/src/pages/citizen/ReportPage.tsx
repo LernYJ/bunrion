@@ -9,6 +9,7 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   MenuItem,
   Stack,
   TextField,
@@ -22,6 +23,33 @@ import { errorMessage } from './apiHelpers';
 import { ReportLocationField, type LocationUpdate } from './ReportLocationField';
 import { ReportPhotoField } from './ReportPhotoField';
 import { saveReport } from './reportArchive';
+
+const QUICK_SITUATION_CHIPS: Record<ReportType, readonly string[]> = {
+  무단투기: [
+    '골목에 대형 쓰레기가 쌓여 있어요',
+    '종량제 봉투 없이 버려졌어요',
+    '인도 통행을 방해하고 있어요',
+    '악취가 심하고 벌레가 생겼어요',
+  ],
+  오배출: [
+    '음식물 쓰레기가 섞여 있어요',
+    '재활용품에 이물질이 묻어 있어요',
+    '배출 요일·시간을 지키지 않았어요',
+    '전용 수거함이 아닌 곳에 버려졌어요',
+  ],
+  수거누락: [
+    '이틀째 수거되지 않았어요',
+    '수거함 주변이 가득 넘쳐요',
+    '종량제 봉투만 두고 갔어요',
+    '대형폐기물 스티커 부착분 미수거',
+  ],
+  기타: [
+    '수거함이 파손·훼손되었어요',
+    '분리배출 안내표지가 떨어졌어요',
+    '배출 장소가 불분명해요',
+    '반복 민원 발생 구역이에요',
+  ],
+};
 
 export function ReportPage() {
   const [searchParams] = useSearchParams();
@@ -49,6 +77,15 @@ export function ReportPage() {
   const canSubmit = !contentEmpty && !addressEmpty && !submitting && !photoUploading;
 
   // 주소를 직접 고치면 좌표와 주소가 어긋날 수 있으므로 좌표를 지운다.
+  const handleSituationChip = (phrase: string) => {
+    setContent((prev) => {
+      const trimmed = prev.trim();
+      if (!trimmed) return phrase;
+      if (trimmed.includes(phrase)) return prev;
+      return `${trimmed}\n${phrase}`;
+    });
+  };
+
   const handleAddressChange = (nextAddress: string) => {
     setAddress(nextAddress);
     setCoords(undefined);
@@ -165,19 +202,51 @@ export function ReportPage() {
               ))}
             </TextField>
 
-            <TextField
-              label="내용"
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              onBlur={() => setTouched((t) => ({ ...t, content: true }))}
-              placeholder="어떤 상황인지 적어 주세요."
-              multiline
-              minRows={4}
-              required
-              fullWidth
-              error={touched.content && contentEmpty}
-              helperText={touched.content && contentEmpty ? '신고 내용을 입력해 주세요.' : ' '}
-            />
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 600 }}>
+                자주 쓰는 현장 상황 (눌러서 내용에 추가)
+              </Typography>
+              <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap', mb: 1.5 }}>
+                {QUICK_SITUATION_CHIPS[type].map((phrase) => {
+                  const selected = content.includes(phrase);
+                  return (
+                    <Chip
+                      key={phrase}
+                      label={phrase}
+                      size="small"
+                      clickable
+                      onClick={() => handleSituationChip(phrase)}
+                      variant={selected ? 'filled' : 'outlined'}
+                      sx={
+                        selected
+                          ? {
+                              bgcolor: 'primary.light',
+                              color: 'primary.dark',
+                              fontWeight: 600,
+                              border: '1px solid',
+                              borderColor: 'primary.main',
+                            }
+                          : { borderColor: 'divider', color: 'text.secondary' }
+                      }
+                    />
+                  );
+                })}
+              </Stack>
+
+              <TextField
+                label="내용"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, content: true }))}
+                placeholder="어떤 상황인지 적어 주세요."
+                multiline
+                minRows={4}
+                required
+                fullWidth
+                error={touched.content && contentEmpty}
+                helperText={touched.content && contentEmpty ? '신고 내용을 입력해 주세요.' : ' '}
+              />
+            </Box>
 
             <ReportLocationField
               address={address}

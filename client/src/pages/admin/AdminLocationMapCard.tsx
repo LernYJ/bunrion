@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
@@ -6,6 +7,7 @@ import {
   Alert,
   Box,
   Button,
+  CircularProgress,
   Skeleton,
   Stack,
   Typography,
@@ -14,6 +16,7 @@ import {
   buildKakaoMapUrl,
   createPinIcon,
   ensureLeafletLoaded,
+  geocodeAddressKo,
 } from '../../utils/locationPlatform';
 
 export type AdminLocationMapCardProps = {
@@ -43,15 +46,44 @@ export function AdminLocationMapCard({
   lng,
 }: AdminLocationMapCardProps) {
   const safeAddress = typeof address === 'string' ? address.trim() : '';
-  const validCoords = hasValidCoords(lat, lng);
+  const hasSavedCoords = hasValidCoords(lat, lng) && typeof lat === 'number' && typeof lng === 'number';
+
+  const [approxCoords, setApproxCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [approxLoading, setApproxLoading] = useState(false);
+  const [approxError, setApproxError] = useState('');
+
+  useEffect(() => {
+    setApproxCoords(null);
+    setApproxLoading(false);
+    setApproxError('');
+  }, [reportId, safeAddress, hasSavedCoords]);
+
+  const displayCoords = hasSavedCoords ? { lat: lat as number, lng: lng as number } : approxCoords;
+  const isApprox = !hasSavedCoords && approxCoords !== null;
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<{ remove: () => void; invalidateSize: () => void } | null>(null);
-  const [mapLoading, setMapLoading] = useState(validCoords);
+  const [mapLoading, setMapLoading] = useState(Boolean(displayCoords));
   const [mapError, setMapError] = useState('');
 
+  const handleLookupApprox = async () => {
+    if (!safeAddress || approxLoading) return;
+    setApproxLoading(true);
+    setApproxError('');
+    try {
+      const found = await geocodeAddressKo(safeAddress);
+      if (!found) {
+        setApproxError("주소만으로 정확한 건물 위치를 찾지 못했습니다. 옆 '지도에서 보기'로 카카오맵에서 확인해 주세요.");
+        return;
+      }
+      setApproxCoords(found);
+    } finally {
+      setApproxLoading(false);
+    }
+  };
+
   useEffect(() => {
-    if (!validCoords || !hasValidCoords(lat, lng) || typeof lng !== 'number') {
+    if (!displayCoords) {
       setMapLoading(false);
       setMapError('');
       return;
@@ -73,9 +105,10 @@ export function AdminLocationMapCard({
         }
 
         const map = L.map(mapContainerRef.current, {
-          center: [lat, lng],
+          center: [displayCoords.lat, displayCoords.lng],
           zoom: 16,
           scrollWheelZoom: false,
+          zoomAnimation: false,
           attributionControl: true,
         });
 
@@ -84,11 +117,11 @@ export function AdminLocationMapCard({
           attribution: '&copy; OpenStreetMap contributors',
         }).addTo(map);
 
-        const marker = L.marker([lat, lng], {
-          icon: createPinIcon(L, '#059669'),
+        const marker = L.marker([displayCoords.lat, displayCoords.lng], {
+          icon: createPinIcon(L, isApprox ? '#D97706' : '#059669'),
         }).addTo(map);
 
-        marker.bindTooltip(`신고 #${reportId}`, {
+        marker.bindTooltip(isApprox ? `신고 #${reportId} (추정 위치)` : `신고 #${reportId}`, {
           direction: 'top',
           offset: [0, -34],
         });
@@ -121,15 +154,15 @@ export function AdminLocationMapCard({
         mapInstanceRef.current = null;
       }
     };
-  }, [validCoords, lat, lng, reportId]);
+  }, [displayCoords?.lat, displayCoords?.lng, isApprox, reportId]);
 
-  const kakaoUrl = validCoords
-    ? buildKakaoMapUrl(`신고 #${reportId}`, lat, lng, safeAddress)
+  const kakaoUrl = displayCoords
+    ? buildKakaoMapUrl(`신고 #${reportId}`, displayCoords.lat, displayCoords.lng, safeAddress)
     : safeAddress
       ? buildKakaoMapUrl(safeAddress, undefined, undefined, safeAddress)
       : '';
 
-  if (!validCoords || typeof lat !== 'number' || typeof lng !== 'number') {
+  if (!displayCoords) {
     return (
       <Box
         sx={{
@@ -157,35 +190,62 @@ export function AdminLocationMapCard({
               </Typography>
               <Typography variant="caption" color="text.secondary">
                 {safeAddress
-                  ? '좌표 정보가 없는 제보입니다. 외부 지도에서 주소를 검색해 위치를 확인하세요.'
+                  ? '제보자가 핀을 찍지 않은 제보입니다. 주소로 대략 위치를 보거나 외부 지도에서 확인할 수 있습니다.'
                   : '좌표와 주소 정보가 없는 제보입니다.'}
               </Typography>
             </Box>
           </Stack>
-          {kakaoUrl ? (
-            <Button
-              component="a"
-              href={kakaoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              size="small"
-              variant="outlined"
-              color="inherit"
-              aria-label={`카카오맵에서 ${safeAddress} 지도에서 보기`}
-              startIcon={<SearchOutlinedIcon fontSize="small" />}
-              endIcon={<OpenInNewOutlinedIcon fontSize="small" />}
-              sx={{
-                flexShrink: 0,
-                color: 'text.primary',
-                borderColor: 'divider',
-                bgcolor: '#FFFFFF',
-                '&:hover': { bgcolor: '#F1F5F9', borderColor: '#CBD5E1' },
-              }}
-            >
-              지도에서 보기
-            </Button>
-          ) : null}
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexShrink: 0, flexWrap: 'wrap' }}>
+            {safeAddress && (
+              <Button
+                type="button"
+                size="small"
+                variant="outlined"
+                color="primary"
+                disabled={approxLoading}
+                onClick={() => void handleLookupApprox()}
+                startIcon={
+                  approxLoading ? (
+                    <CircularProgress size={14} color="inherit" />
+                  ) : (
+                    <MapOutlinedIcon fontSize="small" />
+                  )
+                }
+                sx={{ bgcolor: '#FFFFFF' }}
+              >
+                {approxLoading ? '위치 찾는 중…' : '지도로 대략 위치 보기'}
+              </Button>
+            )}
+            {kakaoUrl ? (
+              <Button
+                component="a"
+                href={kakaoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                size="small"
+                variant="outlined"
+                color="inherit"
+                aria-label={`카카오맵에서 ${safeAddress} 지도에서 보기`}
+                startIcon={<SearchOutlinedIcon fontSize="small" />}
+                endIcon={<OpenInNewOutlinedIcon fontSize="small" />}
+                sx={{
+                  flexShrink: 0,
+                  color: 'text.primary',
+                  borderColor: 'divider',
+                  bgcolor: '#FFFFFF',
+                  '&:hover': { bgcolor: '#F1F5F9', borderColor: '#CBD5E1' },
+                }}
+              >
+                지도에서 보기
+              </Button>
+            ) : null}
+          </Stack>
         </Stack>
+        {approxError && (
+          <Alert severity="info" sx={{ mt: 1.25 }}>
+            {approxError}
+          </Alert>
+        )}
       </Box>
     );
   }
@@ -232,7 +292,7 @@ export function AdminLocationMapCard({
             }}
           >
             <Alert severity="warning" sx={{ maxWidth: 420 }}>
-              현장 지도를 표시하지 못했습니다. 아래 좌표 또는 카카오맵 열기 버튼으로 위치를 확인해 주세요.
+              현장 지도를 표시하지 못했습니다. 아래 카카오맵 열기 버튼으로 위치를 확인해 주세요.
             </Alert>
             <Typography variant="caption" color="text.secondary">
               {mapError}
@@ -266,17 +326,12 @@ export function AdminLocationMapCard({
           justifyContent: 'space-between',
         }}
       >
-        <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <PlaceOutlinedIcon sx={{ fontSize: 17, color: 'primary.main' }} />
-          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-            현장 좌표
-          </Typography>
-          <Typography
-            variant="body2"
-            className="tabular-nums"
-            sx={{ fontWeight: 700, color: 'text.primary' }}
-          >
-            {lat.toFixed(5)}, {lng.toFixed(5)}
+        <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <PlaceOutlinedIcon sx={{ fontSize: 17, color: isApprox ? '#D97706' : 'primary.main' }} />
+          <Typography variant="body2" sx={{ fontWeight: 600, color: isApprox ? '#B45309' : 'primary.dark' }}>
+            {isApprox
+              ? '주소로 찾은 추정 위치 (제보자가 찍은 핀 아님)'
+              : '정확한 현장 위치 핀 포함됨'}
           </Typography>
         </Stack>
 

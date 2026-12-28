@@ -477,18 +477,28 @@ export function AdminReportDetailPage() {
                 />
               </Stack>
 
+              <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center' }}>
+                <ScheduleOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                <Typography variant="body2" color="text.secondary" className="tabular-nums">
+                  접수: {formatReportDateKst(report.createdAt)}
+                </Typography>
+              </Stack>
+            </Stack>
+
+            <Box>
               <Stack
                 direction={{ xs: 'column', sm: 'row' }}
-                spacing={{ xs: 0.5, sm: 1.5 }}
+                spacing={0.5}
                 useFlexGap
-                sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, flexWrap: 'wrap' }}
+                sx={{
+                  justifyContent: 'space-between',
+                  alignItems: { xs: 'flex-start', sm: 'center' },
+                  mb: 1,
+                }}
               >
-                <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center' }}>
-                  <ScheduleOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                  <Typography variant="body2" color="text.secondary" className="tabular-nums">
-                    {formatReportDateKst(report.createdAt)}
-                  </Typography>
-                </Stack>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                  처리 상태 변경 (다음 단계는 즉시 반영 · 이전 단계는 확인 후 변경)
+                </Typography>
                 {report.updatedAt && (
                   <Typography
                     variant="caption"
@@ -500,18 +510,13 @@ export function AdminReportDetailPage() {
                       bgcolor: '#F1F5F9',
                       color: '#334155',
                       fontWeight: 600,
+                      flexShrink: 0,
                     }}
                   >
                     최근 상태 반영: {formatReportDateKst(report.updatedAt)}
                   </Typography>
                 )}
               </Stack>
-            </Stack>
-
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', mb: 1 }}>
-                처리 상태 변경 (다음 단계는 즉시 반영 · 이전 단계는 확인 후 변경)
-              </Typography>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} useFlexGap>
                 {REPORT_STATUSES.map((status, idx) => {
                   const isCurrent = report.status === status;
