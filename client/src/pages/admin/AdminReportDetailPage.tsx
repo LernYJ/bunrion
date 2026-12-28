@@ -22,7 +22,7 @@ import {
   Typography,
 } from '@mui/material';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { getReport, getReports, updateReportStatus } from '../../api/reports';
+import { getReport, getReports, updateReportInvalid, updateReportStatus } from '../../api/reports';
 import {
   REPORT_STATUSES,
   REPORT_STATUS_STYLE,
@@ -78,6 +78,7 @@ export function AdminReportDetailPage() {
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [confirmTargetStatus, setConfirmTargetStatus] = useState<ReportStatus | null>(null);
+  const [confirmInvalidOpen, setConfirmInvalidOpen] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const mountedRef = useRef(true);
   const isLoggedIn = getAdminDemoSession();
@@ -172,6 +173,36 @@ export function AdminReportDetailPage() {
       setErrorMessage(
         error instanceof Error ? error.message : '처리 상태 변경 중 오류가 발생했습니다.',
       );
+    } finally {
+      if (mountedRef.current) {
+        setUpdating(false);
+      }
+    }
+  };
+
+  const handleInvalidChange = async (isInvalid: boolean) => {
+    setConfirmInvalidOpen(false);
+    if (!report || updating) return;
+    setUpdating(true);
+    setErrorMessage('');
+    try {
+      const updated = await updateReportInvalid(report.id, isInvalid);
+      if (!mountedRef.current) return;
+      if (!updated) {
+        setErrorMessage('해당 제보를 찾을 수 없어 처리하지 못했습니다.');
+        return;
+      }
+      // 되돌리면 응답에 isInvalid 칸이 없다 → 따로 적어야 옛 값(true)이 남지 않는다
+      setReport((prev) => (prev ? { ...prev, ...updated, isInvalid: updated.isInvalid } : updated));
+      setFeedbackMessage(
+        isInvalid
+          ? `신고 #${updated.id}을(를) 잘못된 신고로 처리했습니다. 제보 목록에서 보이지 않습니다.`
+          : `신고 #${updated.id}을(를) 제보 목록으로 되돌렸습니다.`,
+      );
+      setSnackbarOpen(true);
+    } catch (error) {
+      if (!mountedRef.current) return;
+      setErrorMessage(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
     } finally {
       if (mountedRef.current) {
         setUpdating(false);
@@ -449,6 +480,24 @@ export function AdminReportDetailPage() {
         </Alert>
       )}
 
+      {report.isInvalid && (
+        <Alert
+          severity="warning"
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              disabled={updating}
+              onClick={() => void handleInvalidChange(false)}
+            >
+              되돌리기
+            </Button>
+          }
+        >
+          잘못된 신고로 처리한 제보입니다. 제보 목록에는 보이지 않습니다.
+        </Alert>
+      )}
+
       <Card>
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
           <Stack spacing={3}>
@@ -607,9 +656,54 @@ export function AdminReportDetailPage() {
                 </Box>
               )}
             </Stack>
+
+            {!report.isInvalid && (
+              <>
+                <Divider />
+                <Button
+                  variant="outlined"
+                  color="error"
+                  disabled={updating}
+                  onClick={() => setConfirmInvalidOpen(true)}
+                  sx={{ alignSelf: { sm: 'flex-start' } }}
+                >
+                  잘못된 신고로 처리
+                </Button>
+              </>
+            )}
           </Stack>
         </CardContent>
       </Card>
+
+      <Dialog
+        open={confirmInvalidOpen}
+        onClose={() => setConfirmInvalidOpen(false)}
+        aria-labelledby="invalid-dialog-title"
+        aria-describedby="invalid-dialog-description"
+      >
+        <DialogTitle id="invalid-dialog-title" sx={{ fontWeight: 700 }}>
+          잘못된 신고로 처리할까요?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="invalid-dialog-description" sx={{ color: 'text.secondary' }}>
+            신고 #{report.id}이(가) 제보 목록에서 사라지고, 제보한 사람에게는 잘못된 신고로 처리됐다고 보입니다.
+            지워지는 것은 아니며 나중에 되돌릴 수 있습니다.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button
+            variant="outlined"
+            color="inherit"
+            onClick={() => setConfirmInvalidOpen(false)}
+            sx={{ color: 'text.secondary', borderColor: 'divider' }}
+          >
+            취소
+          </Button>
+          <Button variant="contained" color="error" onClick={() => void handleInvalidChange(true)}>
+            잘못된 신고로 처리
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog
         open={confirmTargetStatus !== null}

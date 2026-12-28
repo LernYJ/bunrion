@@ -53,6 +53,7 @@ export type Report = {
   urgency?: 1 | 2 | 3; // 긴급도 (1 낮음 ~ 3 높음) — 지금은 비워 두고, 나중에 Azure AI가 채울 자리
   updatedAt?: string; // 상태를 마지막으로 바꾼 시각, ISO 8601. 바꾼 적이 없으면 없음
   photoCount?: number; // 사진 장수 (1~3). 사진이 없으면 없음
+  isInvalid?: true; // 담당자가 '잘못된 신고'로 처리했으면 true, 아니면 없음
   // 아래 3개는 제보한 사람(viewToken)이나 담당자에게만 준다 (shared/API.md '사진·좌표 공개 규칙')
   lat?: number; // 위도. lat과 lng는 항상 둘 다 있거나 둘 다 없다
   lng?: number; // 경도
@@ -119,6 +120,11 @@ export type AdminLoginResponse = {
 /** PATCH /api/reports/:id 요청 body */
 export type UpdateReportStatusBody = {
   status: ReportStatus; // 바꿀 처리 상태
+};
+
+/** PATCH /api/reports/:id/invalid 요청 본문 (담당자용) */
+export type UpdateReportInvalidBody = {
+  isInvalid: boolean; // true면 잘못된 신고로 처리, false면 되돌리기
 };
 
 /** 실패 응답(400, 404 등)의 공통 모양 */
