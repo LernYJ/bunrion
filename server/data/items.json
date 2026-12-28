@@ -94,7 +94,7 @@
     "steps": [
       { "icon": "remove", "text": "재활용 종이와 따로 골라요" },
       { "icon": "bag", "text": "종량제봉투에 담아요" },
-      { "icon": "bin", "text": "종량제봉투로 배출해요" }
+      { "icon": "bag", "text": "종량제봉투로 배출해요" }
     ],
     "sourceName": "대전 중구청 재활용품 배출 안내",
     "sourceUrl": "https://www.djjunggu.go.kr/kr/sub06_05_09_05.do"
@@ -373,7 +373,7 @@
     "where": "폐식용유 전용 수거함에 버려요",
     "steps": [
       { "icon": "remove", "text": "이물질을 걸러내요" },
-      { "icon": "empty", "text": "통에 모아요" },
+      { "icon": "bin", "text": "통에 모아요" },
       { "icon": "bin", "text": "폐식용유 전용 수거함에 넣어요" }
     ],
     "sourceName": "대전시청 재활용품 분리배출 안내",
@@ -617,7 +617,7 @@
     "where": "행정복지센터·약국·보건소 수거함에 버려요",
     "steps": [
       { "icon": "remove", "text": "알약은 포장을 벗겨 모아요" },
-      { "icon": "empty", "text": "물약은 새지 않는 병에 모아요" },
+      { "icon": "bin", "text": "물약은 새지 않는 병에 모아요" },
       { "icon": "bin", "text": "폐의약품 수거함에 넣어요" }
     ],
     "sourceName": "대전시청 폐의약품 배출 안내",
