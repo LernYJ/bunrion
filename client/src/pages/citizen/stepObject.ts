@@ -83,14 +83,28 @@ function commonPictureFor(itemId: number, step: DisposalStep): string | null {
   return null;
 }
 
-/** 칸마다 보여 줄 그림의 주소. 같은 그림은 품목마다 한 번만 쓰고, 다시 나올 칸은 공용 장면 그림 또는 null(동작 아이콘) */
+/** 품목·단계별 전용 과정 그림(client/public/steps/detail/품목번호-단계번호.png)이 있는 컷 */
+const DETAIL_PICTURES = new Set([
+  '1-2', '2-2', '3-2', '4-2', '4-3', '5-2', '5-3', '7-2', '7-3',
+  '10-2', '10-3', '11-2', '12-3', '14-2', '14-3', '15-2', '17-2', '17-3',
+  '19-3', '23-2', '30-2', '35-2', '37-2', '38-2', '48-2', '49-2', '49-3',
+  '50-4',
+]);
+
+/** 칸마다 보여 줄 그림의 주소. 같은 그림은 품목마다 한 번만 쓰고, 다시 나올 칸은 전용 과정 그림 → 공용 장면 그림 → 동작 아이콘 순으로 고른다 */
 export function stepPictures(itemId: number, steps: DisposalStep[]): (string | null)[] {
   const used = new Set<string>();
-  return steps.map((step) => {
+  return steps.map((step, index) => {
     const primary = pictureFor(itemId, step.icon);
     if (!used.has(primary)) {
       used.add(primary);
       return primary;
+    }
+    const detailKey = `${itemId}-${index + 1}`;
+    if (DETAIL_PICTURES.has(detailKey)) {
+      const detail = `/steps/detail/${detailKey}.png`;
+      used.add(detail);
+      return detail;
     }
     const common = commonPictureFor(itemId, step);
     if (common && !used.has(common)) {
