@@ -383,7 +383,11 @@ export function AdminReportDetailPage() {
     );
   }
 
-  const statusStyle = report.isInvalid ? INVALID_REPORT_STYLE : REPORT_STATUS_STYLE[report.status];
+  const statusStyle = report.isCanceled
+    ? { bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' }
+    : report.isInvalid
+      ? INVALID_REPORT_STYLE
+      : REPORT_STATUS_STYLE[report.status];
   const typeStyle = REPORT_TYPE_STYLE[report.type];
   const currentIndex = orderedIds.indexOf(report.id);
   const hasSequence = currentIndex !== -1 && orderedIds.length > 0;
@@ -483,6 +487,10 @@ export function AdminReportDetailPage() {
         </Alert>
       )}
 
+      {report.isCanceled && (
+        <Alert severity="info">제보한 사람이 접수를 취소했습니다. 처리하지 않아도 됩니다.</Alert>
+      )}
+
       {report.isInvalid && (
         <Alert
           severity="warning"
@@ -517,7 +525,7 @@ export function AdminReportDetailPage() {
                   sx={{ fontWeight: 700, bgcolor: typeStyle.bg, color: typeStyle.color }}
                 />
                 <Chip
-                  label={`현재 상태: ${report.isInvalid ? '반려됨' : report.status}`}
+                  label={`현재 상태: ${report.isCanceled ? '취소됨' : report.isInvalid ? '반려됨' : report.status}`}
                   size="small"
                   sx={{
                     fontWeight: 700,
@@ -597,7 +605,7 @@ export function AdminReportDetailPage() {
                     <Button
                       key={status}
                       variant={isCurrent ? 'contained' : 'outlined'}
-                      disabled={updating || report.isInvalid} // 반려한 제보는 반려를 취소한 뒤에 상태를 바꾼다
+                      disabled={updating || report.isInvalid || report.isCanceled} // 취소된 제보는 바꿀 수 없고, 반려한 제보는 반려를 취소한 뒤에 상태를 바꾼다
                       onClick={() => handleStatusClick(status)}
                       startIcon={isCurrent ? <CheckCircleOutlineIcon /> : undefined}
                       sx={{
@@ -685,7 +693,7 @@ export function AdminReportDetailPage() {
               )}
             </Stack>
 
-            {!report.isInvalid && (
+            {!report.isInvalid && !report.isCanceled && (
               <>
                 <Divider />
                 <Button

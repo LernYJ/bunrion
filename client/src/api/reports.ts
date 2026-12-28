@@ -100,6 +100,21 @@ export async function getReport(id: number, viewToken?: string): Promise<Report 
   return (await res.json()) as Report;
 }
 
+/** 접수 취소 (제보한 사람용). '접수' 상태일 때만 된다. 안 되면 서버 메시지로 throw */
+export async function cancelReport(id: number, viewToken: string): Promise<Report> {
+  const res = await fetch(`/api/reports/${id}/cancel`, {
+    method: 'POST',
+    headers: { 'X-Report-Token': viewToken },
+  });
+  if (!res.ok) {
+    throw new Error(
+      await extractApiErrorMessage(res, `접수를 취소하지 못했습니다. (HTTP ${res.status})`),
+    );
+  }
+
+  return (await res.json()) as Report;
+}
+
 /** 신고 처리 상태 변경 (담당자용). 없는 신고면 null. 401이면 저장된 토큰을 지우고 throw한다. */
 export async function updateReportStatus(
   id: number,

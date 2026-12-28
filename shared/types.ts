@@ -54,6 +54,7 @@ export type Report = {
   updatedAt?: string; // 상태를 마지막으로 바꾼 시각, ISO 8601. 바꾼 적이 없으면 없음
   photoCount?: number; // 사진 장수 (1~3). 사진이 없으면 없음
   isInvalid?: true; // 담당자가 반려했으면 true (화면에는 '반려됨'), 아니면 없음
+  isCanceled?: true; // 제보한 사람이 접수를 취소했으면 true (화면에는 '취소됨'), 아니면 없음
   // 아래 3개는 제보한 사람(viewToken)이나 담당자에게만 준다 (shared/API.md '사진·좌표 공개 규칙')
   lat?: number; // 위도. lat과 lng는 항상 둘 다 있거나 둘 다 없다
   lng?: number; // 경도
