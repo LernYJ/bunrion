@@ -1,5 +1,6 @@
 // 화면 2 · 품목 상세 (/items/:id)
 // 배치: 이름 → 분류 칩 → 한 줄 결론 → 간단 배출 방법(steps가 있을 때만) → 버리는 방법 → 주의할 점 → 구청별 주의사항 → '목록으로'·제보 버튼
+// 오른쪽 여백(좁은 화면은 떠 있는 버튼)에는 다른 품목 목록(ItemSideList)을 둔다
 
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
@@ -23,9 +24,20 @@ import { CategoryChip, CommonMistakeChip } from './citizenUi';
 import { getCautionGuide, getHeadline } from './disposalGuide';
 import { DisposalSteps } from './DisposalSteps';
 import { EmphasisText } from './EmphasisText';
+import { ItemSideList } from './ItemSideList';
 
 export function ItemDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
+  // 목록은 본문 밖에 둔다. 품목을 바꿔도 목록이 새로 그려지지 않아 스크롤 위치가 유지된다
+  return (
+    <Box sx={{ position: 'relative' }}>
+      <ItemDetail id={id} />
+      <ItemSideList currentId={parseId(id)} />
+    </Box>
+  );
+}
+
+function ItemDetail({ id }: { id: string }) {
   const [item, setItem] = useState<Item | null>(null);
   const [error, setError] = useState<string | null>(null);
 
