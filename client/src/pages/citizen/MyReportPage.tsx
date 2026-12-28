@@ -7,6 +7,11 @@ import {
   Button,
   Card,
   CardContent,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   Divider,
   Stack,
   Step,
@@ -18,9 +23,9 @@ import {
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { REPORT_STATUSES, type Report } from '../../../../shared/types';
-import { getReport } from '../../api/reports';
+import { cancelReport, getReport } from '../../api/reports';
 import { errorMessage, parseId } from './apiHelpers';
-import { InvalidChip, StatusChip } from './citizenUi';
+import { ReportChip } from './citizenUi';
 import { MyReportList } from './MyReportList';
 import { readSavedReports } from './reportArchive';
 
@@ -181,15 +186,44 @@ export function MyReportPage() {
               {error}
             </Alert>
           )}
-          {report && <ReportStatusCard report={report} />}
+          {report && <ReportStatusCard key={report.id} report={report} onUpdated={setReport} />}
         </Box>
       )}
     </Stack>
   );
 }
 
-function ReportStatusCard({ report }: { report: Report }) {
+type ReportStatusCardProps = {
+  report: Report;
+  onUpdated: (report: Report) => void;
+};
+
+function ReportStatusCard({ report, onUpdated }: ReportStatusCardProps) {
   const activeStep = REPORT_STATUSES.indexOf(report.status);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [canceling, setCanceling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  // 이 브라우저에서 한 제보(열쇠가 있음)이고, 담당자가 처리를 시작하기 전일 때만 취소할 수 있다
+  const viewToken = readSavedReports().find((saved) => saved.id === report.id)?.viewToken;
+  const canCancel = Boolean(viewToken) && report.status === '접수' && !report.isInvalid && !report.isCanceled;
+
+  const handleCancel = async () => {
+    if (!viewToken || canceling) return;
+    setCanceling(true);
+    setCancelError(null);
+    try {
+      onUpdated(await cancelReport(report.id, viewToken));
+    } catch (err) {
+      setCancelError(errorMessage(err));
+      // 그 사이 담당자가 처리를 시작했을 수 있다 → 최신 상태로 다시 보여 준다
+      const latest = await getReport(report.id, viewToken).catch(() => null);
+      if (latest) onUpdated(latest);
+    } finally {
+      setCanceling(false);
+      setConfirmOpen(false);
+    }
+  };
 
   return (
     <Card component="section">
@@ -199,10 +233,12 @@ function ReportStatusCard({ report }: { report: Report }) {
             <Typography variant="h2" component="h2">
               제보 {report.id}번
             </Typography>
-            {report.isInvalid ? <InvalidChip size="medium" /> : <StatusChip status={report.status} size="medium" />}
+            <ReportChip report={report} size="medium" />
           </Stack>
 
-          {report.isInvalid ? (
+          {report.isCanceled ? (
+            <Alert severity="info">접수를 취소한 제보예요. 문제가 남아 있다면 다시 제보해 주세요.</Alert>
+          ) : report.isInvalid ? (
             <Alert severity="warning">
               위치나 내용을 확인하기 어려워 반려됐어요. 실제 문제가 있다면 조금 더 자세히 적어 다시 제보해 주세요.
             </Alert>
@@ -227,8 +263,47 @@ function ReportStatusCard({ report }: { report: Report }) {
             <InfoRow label="주소" value={report.address} />
             <InfoRow label="등록 시각" value={formatDate(report.createdAt)} />
           </Stack>
+
+          {cancelError && <Alert severity="error">{cancelError}</Alert>}
+
+          {canCancel && (
+            <Box>
+              <Button variant="outlined" color="error" onClick={() => setConfirmOpen(true)}>
+                접수 취소
+              </Button>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                담당자가 처리를 시작하기 전까지만 취소할 수 있어요.
+              </Typography>
+            </Box>
+          )}
         </Stack>
       </CardContent>
+
+      <Dialog
+        open={confirmOpen}
+        onClose={() => {
+          if (!canceling) setConfirmOpen(false);
+        }}
+        aria-labelledby="cancel-dialog-title"
+        aria-describedby="cancel-dialog-description"
+      >
+        <DialogTitle id="cancel-dialog-title" sx={{ fontWeight: 700 }}>
+          제보 {report.id}번의 접수를 취소할까요?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="cancel-dialog-description">
+            담당자 목록에서 사라지고, 되돌릴 수 없어요. 필요하면 다시 제보해 주세요.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button color="inherit" disabled={canceling} onClick={() => setConfirmOpen(false)}>
+            그대로 두기
+          </Button>
+          <Button variant="contained" color="error" disabled={canceling} onClick={() => void handleCancel()}>
+            {canceling ? '취소하는 중…' : '접수 취소'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Card>
   );
 }

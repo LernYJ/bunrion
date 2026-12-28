@@ -27,6 +27,9 @@ export const reportsRouter = Router();
 
 const INVALID_ID = '유효하지 않은 신고 ID입니다.';
 const NOT_FOUND = '신고를 찾을 수 없습니다.';
+const CANCELED = '제보한 사람이 접수를 취소한 제보입니다.';
+const NOT_OWNER = '제보한 브라우저에서만 취소할 수 있습니다.';
+const CANNOT_CANCEL = '이미 처리를 시작했거나 반려된 제보는 취소할 수 없습니다.';
 const INVALID_LOCATION = '위치 좌표가 올바르지 않습니다.';
 const INVALID_STATUS = "status 값은 '접수', '처리중', '완료' 중 하나여야 합니다.";
 
@@ -70,6 +73,13 @@ const updateInvalidSchema = z.object({ isInvalid: z.boolean() });
 function sendError(res: import('express').Response, code: number, message: string) {
   const body: ErrorResponse = { error: message };
   res.status(code).json(body);
+}
+
+/** 담당자가 바꾸지 못했을 때: 취소된 제보면 409, 없는 번호면 404 */
+async function sendNotChanged(res: import('express').Response, id: number) {
+  const report = await reportStore.find(id);
+  if (report?.isCanceled) sendError(res, 409, CANCELED);
+  else sendError(res, 404, NOT_FOUND);
 }
 
 // async 함수에서 오류가 나면 Express 5가 app.ts의 에러 처리 미들웨어로 넘겨 준다 → try/catch가 필요 없다
@@ -163,6 +173,23 @@ reportsRouter.get('/:id', async (req, res) => {
   res.json(toFullReport(report, photoUrls));
 });
 
+// POST /api/reports/:id/cancel → 바뀐 Report
+// 제보한 사람(X-Report-Token)만, '접수' 상태일 때만. 지우지 않고 표시만 한다
+reportsRouter.post('/:id/cancel', async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) return sendError(res, 400, INVALID_ID);
+
+  const report = await reportStore.find(id);
+  if (!report) return sendError(res, 404, NOT_FOUND);
+  if (!isReportOwner(report, req.get('X-Report-Token'))) return sendError(res, 403, NOT_OWNER);
+
+  // 버튼을 두 번 눌러도 오류가 아니다
+  const canceled = report.isCanceled ? report : await reportStore.cancel(id);
+  if (!canceled) return sendError(res, 409, CANNOT_CANCEL);
+
+  res.json(toFullReport(canceled));
+});
+
 // PATCH /api/reports/:id (body: { status }) → 바뀐 Report
 // 역방향 변경(완료 → 접수)과 같은 상태 재요청도 허용 (API.md 확정 정책)
 reportsRouter.patch('/:id', requireAdmin, async (req, res) => {
@@ -173,7 +200,7 @@ reportsRouter.patch('/:id', requireAdmin, async (req, res) => {
   if (!parsed.success) return sendError(res, 400, INVALID_STATUS);
 
   const report = await reportStore.updateStatus(id, parsed.data.status);
-  if (!report) return sendError(res, 404, NOT_FOUND);
+  if (!report) return sendNotChanged(res, id);
 
   res.json(res.locals.isAdmin ? toFullReport(report) : toPublicReport(report));
 });
@@ -188,7 +215,7 @@ reportsRouter.patch('/:id/invalid', requireAdmin, async (req, res) => {
   if (!parsed.success) return sendError(res, 400, 'isInvalid 값은 true 또는 false여야 합니다.');
 
   const report = await reportStore.setInvalid(id, parsed.data.isInvalid);
-  if (!report) return sendError(res, 404, NOT_FOUND);
+  if (!report) return sendNotChanged(res, id);
 
   res.json(toFullReport(report));
 });

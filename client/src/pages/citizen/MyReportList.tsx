@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Report } from '../../../../shared/types';
 import { getReport } from '../../api/reports';
 import { errorMessage } from './apiHelpers';
-import { InvalidChip, StatusChip } from './citizenUi';
+import { ReportChip } from './citizenUi';
 import { readSavedReports } from './reportArchive';
 
 /** 불러온 결과 한 건. report가 null이면 서버에 없는 번호, error가 있으면 불러오기 실패 */
@@ -39,6 +39,15 @@ export function MyReportList({ selectedId, openReport, onSelect }: MyReportListP
       ignore = true;
     };
   }, [savedReports]);
+
+  // 열어 본 제보의 새 내용을 목록에도 남긴다 → 다른 제보를 눌러도 '취소됨'이 옛 상태로 돌아가지 않는다
+  useEffect(() => {
+    if (!openReport) return;
+    setLoaded(
+      (prev) =>
+        prev?.map((item) => (item.id === openReport.id ? { id: item.id, report: openReport } : item)) ?? prev,
+    );
+  }, [openReport]);
 
   // 여러 건이 같은 이유로 실패해도 문장은 한 번만 보여 준다
   const errors = [...new Set(loaded?.flatMap(({ error }) => error ?? []))];
@@ -84,7 +93,7 @@ export function MyReportList({ selectedId, openReport, onSelect }: MyReportListP
                       }}
                     >
                       <RowTitle id={item.id}>
-                        {report && (report.isInvalid ? <InvalidChip /> : <StatusChip status={report.status} />)}
+                        {report && <ReportChip report={report} />}
                       </RowTitle>
                       <Typography variant="body2" color="text.secondary" noWrap>
                         {report ? report.content : '눌러서 다시 불러오기'}

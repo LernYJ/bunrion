@@ -5,7 +5,7 @@ import { StorageError, type ReportStore, type StoredReport } from './types';
 // 제보를 Supabase(PostgreSQL)의 reports 테이블에 저장한다. 테이블은 server/supabase/01_schema.sql로 만든다.
 
 const COLUMNS =
-  'id, type, content, address, status, createdAt, updatedAt, urgency, lat, lng, photoIds, isInvalid, viewTokenHash';
+  'id, type, content, address, status, createdAt, updatedAt, urgency, lat, lng, photoIds, isInvalid, isCanceled, viewTokenHash';
 
 /** 테이블의 한 줄. DB는 빈 칸을 null로 준다 */
 type ReportRow = {
@@ -21,6 +21,7 @@ type ReportRow = {
   lng: number | null;
   photoIds: string[] | null;
   isInvalid: boolean;
+  isCanceled: boolean;
   viewTokenHash: string | null;
 };
 
@@ -35,6 +36,7 @@ function toStoredReport(row: ReportRow): StoredReport {
     lng: row.lng ?? undefined,
     photoIds: row.photoIds?.length ? row.photoIds : undefined,
     isInvalid: row.isInvalid || undefined,
+    isCanceled: row.isCanceled || undefined,
   };
 }
 
@@ -60,7 +62,11 @@ export function createSupabaseReports(url: string, secretKey: string): ReportSto
     },
 
     async list({ type, status, invalid = false }) {
-      let query = supabase.from('reports').select(COLUMNS).eq('isInvalid', invalid);
+      let query = supabase
+        .from('reports')
+        .select(COLUMNS)
+        .eq('isInvalid', invalid)
+        .eq('isCanceled', false);
       if (type) query = query.eq('type', type);
       if (status) query = query.eq('status', status);
       // Supabase는 한 번에 최대 1,000줄까지 준다. 그보다 많아지면 페이지를 나눠야 한다
@@ -88,6 +94,24 @@ export function createSupabaseReports(url: string, secretKey: string): ReportSto
           .from('reports')
           .update({ isInvalid })
           .eq('id', id)
+          .eq('isCanceled', false)
+          .select(COLUMNS)
+          .maybeSingle<ReportRow>(),
+      );
+      return row ? toStoredReport(row) : undefined;
+    },
+
+    async cancel(id) {
+      if (!Number.isSafeInteger(id)) return undefined;
+      // 조건을 update에 함께 건다 → 담당자가 같은 순간 '처리중'으로 바꿔도 둘 중 하나만 된다
+      const row = check(
+        await supabase
+          .from('reports')
+          .update({ isCanceled: true })
+          .eq('id', id)
+          .eq('status', '접수')
+          .eq('isInvalid', false)
+          .eq('isCanceled', false)
           .select(COLUMNS)
           .maybeSingle<ReportRow>(),
       );
@@ -101,6 +125,7 @@ export function createSupabaseReports(url: string, secretKey: string): ReportSto
           .from('reports')
           .update({ status, updatedAt: new Date().toISOString() })
           .eq('id', id)
+          .eq('isCanceled', false)
           .select(COLUMNS)
           .maybeSingle<ReportRow>(),
       );

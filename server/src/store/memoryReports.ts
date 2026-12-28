@@ -27,7 +27,7 @@ export const memoryReports: ReportStore = {
 
   async list({ type, status, invalid = false }) {
     return reports
-      .filter((r) => Boolean(r.isInvalid) === invalid)
+      .filter((r) => !r.isCanceled && Boolean(r.isInvalid) === invalid)
       .filter((r) => (type ? r.type === type : true))
       .filter((r) => (status ? r.status === status : true))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id) // 같은 시각이면 번호 큰 순
@@ -41,7 +41,7 @@ export const memoryReports: ReportStore = {
 
   async updateStatus(id, status) {
     const report = reports.find((r) => r.id === id);
-    if (!report) return undefined;
+    if (!report || report.isCanceled) return undefined;
     report.status = status;
     report.updatedAt = new Date().toISOString();
     return cloneReport(report);
@@ -49,8 +49,15 @@ export const memoryReports: ReportStore = {
 
   async setInvalid(id, isInvalid) {
     const report = reports.find((r) => r.id === id);
-    if (!report) return undefined;
+    if (!report || report.isCanceled) return undefined;
     report.isInvalid = isInvalid || undefined;
+    return cloneReport(report);
+  },
+
+  async cancel(id) {
+    const report = reports.find((r) => r.id === id);
+    if (!report || report.status !== '접수' || report.isInvalid || report.isCanceled) return undefined;
+    report.isCanceled = true;
     return cloneReport(report);
   },
 };

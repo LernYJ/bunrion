@@ -20,6 +20,7 @@ describe('Supabase 저장', () => {
     lng: null,
     photoIds: null,
     isInvalid: false,
+    isCanceled: false,
     viewTokenHash: null,
   };
   let server: Server;

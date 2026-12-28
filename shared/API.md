@@ -279,6 +279,14 @@ Content-Type: application/json
 - 처리한 제보에는 `"isInvalid": true`가 들어 있다. 아니면 칸 자체가 없다. 번호로 조회하면 누구에게나 보인다.
 - 신고 목록(4번)에서는 빠진다. `GET /api/reports?invalid=true`로 부르면 반려한 제보만 온다.
 
+### 접수 취소 — `POST /api/reports/:id/cancel`
+
+- 제보한 사람만 할 수 있다. `X-Report-Token: <viewToken>`이 없거나 틀리면 403. 본문은 없다.
+- `접수` 상태일 때만 된다. 처리를 시작했거나 반려된 제보는 409
+- **지우지 않고 표시만 한다.** 취소한 제보에는 `"isCanceled": true`가 들어 있다. 아니면 칸 자체가 없다.
+- 신고 목록(4번)에서는 항상 빠진다(`invalid=true`일 때도). 되돌릴 수 없으므로 다시 제보해야 한다.
+- 취소한 제보의 상태 변경과 반려는 409
+
 ---
 
 ## 7. 사진 올리기 — `POST /api/photos`

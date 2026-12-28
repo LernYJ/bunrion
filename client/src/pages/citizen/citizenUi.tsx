@@ -2,7 +2,7 @@
 // 색 값은 docs/design-guide.md 3장·7장을 따른다.
 
 import { Chip } from '@mui/material';
-import type { ReportStatus } from '../../../../shared/types';
+import type { Report, ReportStatus } from '../../../../shared/types';
 
 /** 제보 상태 색 (design-guide 3장 '제보 상태 색') */
 const STATUS_STYLE: Record<ReportStatus, { bg: string; color: string }> = {
@@ -33,6 +33,24 @@ export function InvalidChip({ size = 'small' }: { size?: 'small' | 'medium' }) {
       sx={{ bgcolor: '#FFF7ED', color: '#C2410C', border: '1px solid #FDBA74', fontWeight: 600 }}
     />
   );
+}
+
+/** 제보한 사람이 접수를 취소한 제보 */
+export function CanceledChip({ size = 'small' }: { size?: 'small' | 'medium' }) {
+  return (
+    <Chip
+      label="취소됨"
+      size={size}
+      sx={{ bgcolor: '#F1F5F9', color: '#475569', border: '1px solid #CBD5E1', fontWeight: 600 }}
+    />
+  );
+}
+
+/** 제보 한 건에 맞는 칩: 취소됨 → 반려됨 → 처리 상태 순으로 고른다 */
+export function ReportChip({ report, size }: { report: Report; size?: 'small' | 'medium' }) {
+  if (report.isCanceled) return <CanceledChip size={size} />;
+  if (report.isInvalid) return <InvalidChip size={size} />;
+  return <StatusChip status={report.status} size={size} />;
 }
 
 /** '자주 틀려요' 칩: 연한 초록 바탕 + 진한 초록 글자 */
