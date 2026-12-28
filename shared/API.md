@@ -17,6 +17,7 @@
 | GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 401 | 사진 장수 |
 | GET | `/api/reports/:id` | 200 `Report` | 400, 404 | 사진 |
 | PATCH | `/api/reports/:id` | 200 `Report` | 400, 401, 404 | — |
+| PATCH | `/api/reports/:id/invalid` | 200 `Report` | 400, 401, 404 | — |
 | POST | `/api/photos` | 🔜 201 `UploadPhotoResponse` | 400, 413 | 전부 |
 | POST | `/api/admin/login` | 200 `AdminLoginResponse` | 400, 401, 429 | — |
 
@@ -270,6 +271,13 @@ Content-Type: application/json
 ```json
 { "error": "신고를 찾을 수 없습니다." }
 ```
+
+### 잘못된 신고로 처리 — `PATCH /api/reports/:id/invalid`
+
+- 담당자만 할 수 있다. 본문은 `{ "isInvalid": true }`, 되돌릴 때는 `{ "isInvalid": false }`
+- **지우지 않고 표시만 한다.** 처리 상태와 `updatedAt`은 바뀌지 않는다.
+- 처리한 제보에는 `"isInvalid": true`가 들어 있다. 아니면 칸 자체가 없다. 번호로 조회하면 누구에게나 보인다.
+- 신고 목록(4번)에서는 빠진다. `GET /api/reports?invalid=true`로 부르면 잘못된 신고만 온다.
 
 ---
 

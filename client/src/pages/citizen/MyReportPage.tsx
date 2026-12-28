@@ -20,7 +20,7 @@ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { REPORT_STATUSES, type Report } from '../../../../shared/types';
 import { getReport } from '../../api/reports';
 import { errorMessage, parseId } from './apiHelpers';
-import { StatusChip } from './citizenUi';
+import { InvalidChip, StatusChip } from './citizenUi';
 import { MyReportList } from './MyReportList';
 import { readSavedReports } from './reportArchive';
 
@@ -199,19 +199,25 @@ function ReportStatusCard({ report }: { report: Report }) {
             <Typography variant="h2" component="h2">
               제보 {report.id}번
             </Typography>
-            <StatusChip status={report.status} size="medium" />
+            {report.isInvalid ? <InvalidChip size="medium" /> : <StatusChip status={report.status} size="medium" />}
           </Stack>
 
-          <Stepper
-            activeStep={report.status === '완료' ? REPORT_STATUSES.length : activeStep}
-            alternativeLabel
-          >
-            {REPORT_STATUSES.map((step) => (
-              <Step key={step}>
-                <StepLabel>{step}</StepLabel>
-              </Step>
-            ))}
-          </Stepper>
+          {report.isInvalid ? (
+            <Alert severity="info">
+              잘못된 신고로 처리됐어요. 내용이 맞다면 위치와 상황을 더 자세히 적어 다시 제보해 주세요.
+            </Alert>
+          ) : (
+            <Stepper
+              activeStep={report.status === '완료' ? REPORT_STATUSES.length : activeStep}
+              alternativeLabel
+            >
+              {REPORT_STATUSES.map((step) => (
+                <Step key={step}>
+                  <StepLabel>{step}</StepLabel>
+                </Step>
+              ))}
+            </Stepper>
+          )}
 
           <Divider />
 

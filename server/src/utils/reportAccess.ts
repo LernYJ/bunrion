@@ -39,6 +39,7 @@ export function toPublicReport(report: StoredReport): Report {
     urgency: report.urgency,
     updatedAt: report.updatedAt,
     photoCount: photoCount ? photoCount : undefined,
+    isInvalid: report.isInvalid || undefined,
   };
 }
 

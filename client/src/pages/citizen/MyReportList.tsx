@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Report } from '../../../../shared/types';
 import { getReport } from '../../api/reports';
 import { errorMessage } from './apiHelpers';
-import { StatusChip } from './citizenUi';
+import { InvalidChip, StatusChip } from './citizenUi';
 import { readSavedReports } from './reportArchive';
 
 /** 불러온 결과 한 건. report가 null이면 서버에 없는 번호, error가 있으면 불러오기 실패 */
@@ -83,7 +83,9 @@ export function MyReportList({ selectedId, openReport, onSelect }: MyReportListP
                         ...(item.id === selectedId && { borderColor: 'primary.main', bgcolor: 'primary.light' }),
                       }}
                     >
-                      <RowTitle id={item.id}>{report && <StatusChip status={report.status} />}</RowTitle>
+                      <RowTitle id={item.id}>
+                        {report && (report.isInvalid ? <InvalidChip /> : <StatusChip status={report.status} />)}
+                      </RowTitle>
                       <Typography variant="body2" color="text.secondary" noWrap>
                         {report ? report.content : '눌러서 다시 불러오기'}
                       </Typography>

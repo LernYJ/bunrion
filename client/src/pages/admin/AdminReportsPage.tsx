@@ -149,14 +149,16 @@ export function AdminReportsPage() {
   const typeFilter = parseTypeParam(searchParams.get('type'));
   const districtFilter = parseDistrictParam(searchParams.get('district'));
   const sortMode = parseSortParam(searchParams.get('sort'));
+  const showInvalid = searchParams.get('invalid') === '1';
   const urlQuery = searchParams.get('q') ?? '';
   const [searchQuery, setSearchQuery] = useState(urlQuery);
   const [showDetailFilters, setShowDetailFilters] = useState(false);
   const mountedRef = useRef(true);
+  const latestRequest = useRef(0);
   const isLoggedIn = getAdminDemoSession();
 
   const updateParam = useCallback(
-    (key: 'status' | 'type' | 'district' | 'sort' | 'q', value: string) => {
+    (key: 'status' | 'type' | 'district' | 'sort' | 'q' | 'invalid', value: string) => {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -183,24 +185,25 @@ export function AdminReportsPage() {
   );
 
   const loadReports = useCallback(async () => {
+    const request = ++latestRequest.current; // 늦게 도착한 이전 목록은 버린다
     setLoading(true);
     setErrorMessage('');
     try {
-      const data = await getReports();
-      if (!mountedRef.current) return;
+      const data = await getReports({ invalid: showInvalid });
+      if (!mountedRef.current || request !== latestRequest.current) return;
       setReports(data);
       setLastFetchedAt(formatFetchedTimeKst(new Date()));
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || request !== latestRequest.current) return;
       setErrorMessage(
         error instanceof Error ? error.message : '제보 목록을 불러오는 중 오류가 발생했습니다.',
       );
     } finally {
-      if (mountedRef.current) {
+      if (mountedRef.current && request === latestRequest.current) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [showInvalid]);
 
   useEffect(() => {
     if (!isLoggedIn) return;
@@ -379,6 +382,26 @@ export function AdminReportsPage() {
             {loading ? '불러오는 중...' : '새로고침'}
           </Button>
         </Stack>
+      </Stack>
+
+      <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Button
+          size="small"
+          variant="text"
+          color="inherit"
+          onClick={() => {
+            setReports([]); // 다른 목록의 제보가 잠깐 섞여 보이지 않게 비운다
+            updateParam('invalid', showInvalid ? '' : '1');
+          }}
+          sx={{ color: 'text.secondary' }}
+        >
+          {showInvalid ? '← 전체 제보로 돌아가기' : '잘못된 신고 보기'}
+        </Button>
+        {showInvalid && (
+          <Typography variant="body2" sx={{ fontWeight: 600, color: '#B45309' }}>
+            잘못된 신고로 처리한 제보만 보고 있습니다.
+          </Typography>
+        )}
       </Stack>
 
       {/* 통합 요약 카드: 위=상태별 건수 탭 / 아래=전체 100% 비율 3색 누적 막대 */}

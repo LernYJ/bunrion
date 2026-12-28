@@ -25,8 +25,9 @@ export const memoryReports: ReportStore = {
     return cloneReport(report); // 복사본을 준다 → 밖에서 고쳐도 저장된 값은 그대로다
   },
 
-  async list({ type, status }) {
+  async list({ type, status, invalid = false }) {
     return reports
+      .filter((r) => Boolean(r.isInvalid) === invalid)
       .filter((r) => (type ? r.type === type : true))
       .filter((r) => (status ? r.status === status : true))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id) // 같은 시각이면 번호 큰 순
@@ -43,6 +44,13 @@ export const memoryReports: ReportStore = {
     if (!report) return undefined;
     report.status = status;
     report.updatedAt = new Date().toISOString();
+    return cloneReport(report);
+  },
+
+  async setInvalid(id, isInvalid) {
+    const report = reports.find((r) => r.id === id);
+    if (!report) return undefined;
+    report.isInvalid = isInvalid || undefined;
     return cloneReport(report);
   },
 };
