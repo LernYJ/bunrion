@@ -141,10 +141,50 @@ export function buildKakaoMapUrl(
 // Nominatim place_rank 30 이상 = 건물 수준. 그보다 낮거나 숫자가 아니면 도로·구·동 대표 지점이라 쓰지 않는다.
 const MIN_PLACE_RANK = 30;
 
-/**
- * 한국어 주소 → 좌표 (Nominatim). 건물 수준으로 찾았을 때만 좌표를 돌려준다.
- * 못 찾으면 null — 시청·구청 좌표로 대신 채우지 않는다 (shared/API.md 3번 '좌표와 사진').
- */
+// 동 수준(16)보다 넓은 결과(구·시)는 지도를 옮겨도 도움이 되지 않아 쓰지 않는다.
+const MIN_AREA_RANK = 16;
+
+export type AddressLocation = {
+  lat: number;
+  lng: number;
+  exact: boolean; // true면 건물 위치. false면 도로·동 근처라 지도를 옮기는 데만 쓰고 저장하지 않는다
+};
+
+async function searchNominatim(query: string): Promise<AddressLocation | null> {
+  const url = `${NOMINATIM_BASE_URL}/search?format=jsonv2&accept-language=ko&limit=1&q=${encodeURIComponent(query)}`;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const results = (await res.json()) as Array<{ lat?: string; lon?: string; place_rank?: number }>;
+  const first = results[0];
+  if (!first?.lat || !first?.lon) return null;
+  if (typeof first.place_rank !== 'number' || first.place_rank < MIN_AREA_RANK) return null;
+  const lat = Number(first.lat);
+  const lng = Number(first.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng, exact: first.place_rank >= MIN_PLACE_RANK };
+}
+
+/** 주소 → 건물 위치. 없으면 도로 근처 위치(exact: false), 그것도 없으면 null */
+export async function locateAddressKo(address: string): Promise<AddressLocation | null> {
+  const query = address.replace(/\([^)]*\)/g, '').trim(); // "(둔산아파트)" 같은 덧붙은 이름은 뺀다
+  if (!query) return null;
+
+  try {
+    const found = await searchNominatim(query);
+    if (found) return found;
+
+    // 번지까지 넣으면 아무것도 안 나오는 주소가 있다 → 번지를 떼고 도로만 다시 찾는다
+    const road = query.replace(/\s+\d+(?:-\d+)?$/, '');
+    if (road === query) return null;
+    await new Promise((resolve) => setTimeout(resolve, 1100)); // Nominatim은 1초에 한 번만 불러야 한다
+    const area = await searchNominatim(road);
+    return area && { ...area, exact: false };
+  } catch {
+    return null; // 네트워크 실패 → 좌표 없이 진행
+  }
+}
+
+/** 주소 → 건물 위치만 (담당자 화면의 '대략 위치 보기'에서 쓴다) */
 export async function geocodeAddressKo(
   address: string,
 ): Promise<{ lat: number; lng: number } | null> {
@@ -152,18 +192,10 @@ export async function geocodeAddressKo(
   if (!trimmed) return null;
 
   try {
-    const url = `${NOMINATIM_BASE_URL}/search?format=jsonv2&accept-language=ko&limit=1&q=${encodeURIComponent(trimmed)}`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const results = (await res.json()) as Array<{ lat?: string; lon?: string; place_rank?: number }>;
-    const first = results[0];
-    if (!first?.lat || !first?.lon) return null;
-    if (typeof first.place_rank !== 'number' || first.place_rank < MIN_PLACE_RANK) return null;
-    const lat = Number(first.lat);
-    const lng = Number(first.lon);
-    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+    const found = await searchNominatim(trimmed);
+    return found?.exact ? { lat: found.lat, lng: found.lng } : null;
   } catch {
-    return null; // 네트워크 실패 → 좌표 없이 진행 (화면이 '핀을 직접 지정' 안내)
+    return null;
   }
 }
 
