@@ -139,14 +139,27 @@ describe('담당자만 할 수 있는 일', () => {
     await request(app).post('/api/reports').send(located);
   });
 
-  // 임시: 화면이 토큰을 보내기 시작하면 다음 PR에서 401로 바꾼다
-  it('토큰이 아예 없으면 아직은 200이지만 좌표는 없다', async () => {
+  it('토큰이 없으면 목록과 상태 변경은 401이고, 상태도 그대로다', async () => {
     const list = await request(app).get('/api/reports');
     const patched = await request(app).patch('/api/reports/1').send({ status: '완료' });
-    for (const res of [list, patched]) {
-      expect(res.status).toBe(200);
-      expect(res.text).not.toMatch(/"(lat|lng)"/);
-    }
+    expect([list.status, patched.status]).toEqual([401, 401]);
+    expect(list.text).not.toContain(located.address);
+    expect((await request(app).get('/api/reports/1')).body.status).toBe('접수');
+  });
+
+  it('제보한 사람의 열쇠(viewToken)로는 목록과 상태 변경을 할 수 없다', async () => {
+    const { viewToken } = (await request(app).post('/api/reports').send(located)).body;
+    const list = await request(app).get('/api/reports').set('X-Report-Token', viewToken);
+    const patched = await request(app)
+      .patch('/api/reports/2')
+      .set('X-Report-Token', viewToken)
+      .send({ status: '완료' });
+    expect([list.status, patched.status]).toEqual([401, 401]);
+  });
+
+  it('담당자가 아니면 없는 번호나 틀린 값이어도 401이 먼저다', async () => {
+    expect((await request(app).patch('/api/reports/99').send({})).status).toBe(401);
+    expect((await request(app).get('/api/reports').query({ type: '없음' })).status).toBe(401);
   });
 
   it.each(['Bearer wrong', 'Bearer ', 'wrong', 'Basic YTpi'])(
