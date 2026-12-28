@@ -22,6 +22,7 @@ import { errorMessage, parseId } from './apiHelpers';
 import { CategoryChip, CommonMistakeChip } from './citizenUi';
 import { getCautionGuide, getHeadline } from './disposalGuide';
 import { DisposalSteps } from './DisposalSteps';
+import { EmphasisText } from './EmphasisText';
 
 export function ItemDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -123,7 +124,9 @@ export function ItemDetailPage() {
           <Typography variant="h2" component="h2" gutterBottom>
             버리는 방법
           </Typography>
-          <Typography sx={{ fontSize: '1.0625rem', lineHeight: 1.7 }}>{item.howTo}</Typography>
+          <Typography sx={{ fontSize: '1.0625rem', lineHeight: 1.7 }}>
+            <EmphasisText text={item.howTo} />
+          </Typography>
         </CardContent>
       </Card>
 
@@ -136,7 +139,7 @@ export function ItemDetailPage() {
             <Stack spacing={1}>
               {caution.general.map((text) => (
                 <Typography key={text} color="text.secondary">
-                  {text}
+                  <EmphasisText text={text} />
                 </Typography>
               ))}
             </Stack>
@@ -158,7 +161,9 @@ export function ItemDetailPage() {
                     size="small"
                     sx={{ mb: 0.5, bgcolor: 'primary.light', color: 'primary.dark', fontWeight: 600 }}
                   />
-                  <Typography color="text.secondary">{text}</Typography>
+                  <Typography color="text.secondary">
+                    <EmphasisText text={text} />
+                  </Typography>
                 </Box>
               ))}
             </Stack>
