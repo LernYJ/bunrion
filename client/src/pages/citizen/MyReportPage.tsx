@@ -1,5 +1,5 @@
 // 화면 4 · 내 제보 (/my-report)
-// 배치: 제보 번호 입력 + 조회 → 결과 카드(종류, 내용, 주소, 상태 칩, 등록 시각) (docs/design-guide.md 5장)
+// 배치: 내가 제보한 목록 → 제보 번호 입력 + 조회 → 결과 카드(종류, 내용, 주소, 상태 칩, 등록 시각) (docs/design-guide.md 5장)
 
 import {
   Alert,
@@ -15,12 +15,14 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { REPORT_STATUSES, type Report } from '../../../../shared/types';
 import { getReport } from '../../api/reports';
 import { errorMessage, parseId } from './apiHelpers';
 import { StatusChip } from './citizenUi';
+import { MyReportList } from './MyReportList';
+import { readSavedReports } from './reportArchive';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
@@ -36,8 +38,16 @@ export function MyReportPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 마지막으로 시작한 조회의 번호. 늦게 도착한 이전 조회의 결과는 버린다.
+  const latestLookup = useRef(0);
+  // 목록에서 눌러 연 제보의 번호. 불러오기가 끝나면 그 내용으로 스크롤한다.
+  const scrollToId = useRef<number | null>(null);
+  const [scrollCount, setScrollCount] = useState(0);
+  const resultRef = useRef<HTMLDivElement>(null);
+
   const lookup = useCallback((id: string) => {
-    let ignore = false;
+    const current = ++latestLookup.current;
+    const isLatest = () => current === latestLookup.current;
     setError(null);
     setReport(null);
     const reportId = parseId(id);
@@ -47,34 +57,55 @@ export function MyReportPage() {
       return;
     }
     setLoading(true);
-    getReport(reportId)
+    // 이 브라우저에서 한 제보면 저장해 둔 viewToken을 함께 보낸다
+    const viewToken = readSavedReports().find((saved) => saved.id === reportId)?.viewToken;
+    getReport(reportId, viewToken)
       .then((result) => {
-        if (ignore) return;
+        if (!isLatest()) return;
         // 없는 번호면 에러가 아니라 null이 온다
         if (result === null) setError('신고를 찾을 수 없습니다.');
         else setReport(result);
       })
       .catch((err: unknown) => {
-        if (!ignore) setError(errorMessage(err));
+        if (isLatest()) setError(errorMessage(err));
       })
       .finally(() => {
-        if (!ignore) setLoading(false);
+        if (!isLatest()) return;
+        setLoading(false);
+        if (scrollToId.current === reportId) setScrollCount((count) => count + 1);
+        scrollToId.current = null;
       });
-    return () => {
-      ignore = true;
-    };
   }, []);
 
-  // URL의 번호가 바뀔 때마다 조회 (폼 제출도 URL을 바꾸는 방식으로 통일)
+  // URL의 번호가 바뀔 때마다 조회 (폼 제출과 목록 선택도 URL을 바꾸는 방식으로 통일)
   useEffect(() => {
     setInput(idFromUrl);
-    if (!idFromUrl) {
+    if (idFromUrl) {
+      lookup(idFromUrl);
+    } else {
       setReport(null);
       setError(null);
-      return;
+      setLoading(false);
     }
-    return lookup(idFromUrl);
+    return () => {
+      latestLookup.current++; // 번호가 바뀌거나 화면을 떠나면 진행 중이던 조회를 버린다
+    };
   }, [idFromUrl, lookup]);
+
+  const selectedId = parseId(idFromUrl);
+
+  // 목록에서 누른 제보를 다 불러와 화면에 그린 뒤 그 위치로 이동한다
+  useEffect(() => {
+    if (scrollCount === 0) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    resultRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }, [scrollCount]);
+
+  const handleSelect = (id: number) => {
+    scrollToId.current = id;
+    if (id === selectedId) lookup(String(id));
+    else setSearchParams({ id: String(id) });
+  };
 
   const trimmed = input.trim();
   const isValidInput = /^\d+$/.test(trimmed) && Number(trimmed) > 0;
@@ -82,6 +113,7 @@ export function MyReportPage() {
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!isValidInput) return;
+    scrollToId.current = null;
     if (trimmed === idFromUrl) {
       lookup(trimmed); // 같은 번호를 다시 조회하면 최신 상태로 새로고침
     } else {
@@ -96,9 +128,11 @@ export function MyReportPage() {
           내 제보 현황
         </Typography>
         <Typography color="text.secondary">
-          제보할 때 받은 번호를 입력하면 지금 어디까지 처리됐는지 알려 드려요.
+          목록에서 제보를 누르거나 제보할 때 받은 번호를 입력하면, 지금 어디까지 처리됐는지 알려 드려요.
         </Typography>
       </Box>
+
+      <MyReportList selectedId={selectedId} openReport={report} onSelect={handleSelect} />
 
       <Card>
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
@@ -132,20 +166,24 @@ export function MyReportPage() {
         </CardContent>
       </Card>
 
-      {error && (
-        <Alert
-          severity="error"
-          action={
-            <Button component={RouterLink} to="/report" color="inherit" size="small">
-              제보하기
-            </Button>
-          }
-        >
-          {error}
-        </Alert>
+      {(error || report) && (
+        // 위에 고정된 메뉴(높이 64px)에 제목이 가려지지 않게 여백을 둔다
+        <Box ref={resultRef} sx={{ scrollMarginTop: '88px' }}>
+          {error && (
+            <Alert
+              severity="error"
+              action={
+                <Button component={RouterLink} to="/report" color="inherit" size="small">
+                  제보하기
+                </Button>
+              }
+            >
+              {error}
+            </Alert>
+          )}
+          {report && <ReportStatusCard report={report} />}
+        </Box>
       )}
-
-      {report && <ReportStatusCard report={report} />}
     </Stack>
   );
 }

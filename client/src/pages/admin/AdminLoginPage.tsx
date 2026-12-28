@@ -14,15 +14,13 @@ import {
   Typography,
 } from '@mui/material';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { loginAdmin } from '../../api/admin';
 import {
   getAdminDemoSession,
   resetSuppressAdminReturnPath,
-  setAdminDemoSession,
 } from '../../mock/reports';
 
-// 백엔드 인증 API 확정 시 상수 검증을 실제 POST /api/admin/login 호출로 1줄 교체 가능
-const DEMO_ADMIN_ID = 'admin@bunrion.kr';
-const DEMO_ADMIN_PW = 'bunrion1234';
+const DEMO = import.meta.env.DEV ? { id: 'admin@bunrion.kr', pw: 'bunrion1234' } : null;
 
 function parseRedirectTarget(state: unknown): string {
   if (!state || typeof state !== 'object') return '/admin/reports';
@@ -40,6 +38,7 @@ export function AdminLoginPage() {
   const [adminId, setAdminId] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const isAlreadyLoggedIn = getAdminDemoSession();
 
   useEffect(() => {
@@ -51,27 +50,32 @@ export function AdminLoginPage() {
   }
 
   const handleDemoFill = () => {
-    setAdminId(DEMO_ADMIN_ID);
-    setPassword(DEMO_ADMIN_PW);
+    if (!DEMO) return;
+    setAdminId(DEMO.id);
+    setPassword(DEMO.pw);
     setErrorMessage('');
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmedId = adminId.trim();
+    if (isSubmitting) return;
 
+    const trimmedId = adminId.trim();
     if (!trimmedId || !password) {
       setErrorMessage('아이디와 비밀번호를 모두 입력해 주세요.');
       return;
     }
 
-    if (trimmedId !== DEMO_ADMIN_ID || password !== DEMO_ADMIN_PW) {
-      setErrorMessage('담당자 계정 정보가 일치하지 않습니다. 하단의 시연용 계정 채우기를 이용해 보세요.');
-      return;
+    setIsSubmitting(true);
+    setErrorMessage('');
+    try {
+      await loginAdmin(trimmedId, password);
+      navigate(redirectTarget, { replace: true });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : '로그인하지 못했습니다.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setAdminDemoSession(true);
-    navigate(redirectTarget, { replace: true });
   };
 
   return (
@@ -118,7 +122,7 @@ export function AdminLoginPage() {
                     setAdminId(e.target.value);
                     if (errorMessage) setErrorMessage('');
                   }}
-                  placeholder={DEMO_ADMIN_ID}
+                  placeholder={DEMO ? DEMO.id : '이메일 입력'}
                   fullWidth
                   autoComplete="username"
                 />
@@ -139,32 +143,38 @@ export function AdminLoginPage() {
                   variant="contained"
                   color="primary"
                   size="large"
+                  disabled={isSubmitting}
                   fullWidth
                   sx={{ py: 1.25 }}
                 >
-                  제보 관리 시작하기
+                  {isSubmitting ? '로그인 중...' : '제보 관리 시작하기'}
                 </Button>
               </Stack>
             </Box>
 
-            <Divider />
+            {DEMO && (
+              <>
+                <Divider />
 
-            <Stack spacing={1}>
-              <Button
-                type="button"
-                variant="outlined"
-                color="secondary"
-                size="medium"
-                startIcon={<AutoFixHighOutlinedIcon />}
-                onClick={handleDemoFill}
-                fullWidth
-              >
-                발표·시연용 데모 계정 자동 입력
-              </Button>
-              <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
-                시연 계정: {DEMO_ADMIN_ID} / {DEMO_ADMIN_PW}
-              </Typography>
-            </Stack>
+                <Stack spacing={1}>
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    color="secondary"
+                    size="medium"
+                    startIcon={<AutoFixHighOutlinedIcon />}
+                    onClick={handleDemoFill}
+                    disabled={isSubmitting}
+                    fullWidth
+                  >
+                    발표·시연용 데모 계정 자동 입력
+                  </Button>
+                  <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
+                    시연 계정: {DEMO.id} / {DEMO.pw}
+                  </Typography>
+                </Stack>
+              </>
+            )}
           </Stack>
         </CardContent>
       </Card>

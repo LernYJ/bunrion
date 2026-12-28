@@ -21,6 +21,7 @@ import { createReport } from '../../api/reports';
 import { errorMessage } from './apiHelpers';
 import { ReportLocationField, type LocationUpdate } from './ReportLocationField';
 import { ReportPhotoField } from './ReportPhotoField'; // [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제
+import { saveReport } from './reportArchive';
 
 export function ReportPage() {
   const [searchParams] = useSearchParams();
@@ -64,14 +65,14 @@ export function ReportPage() {
     setSubmitting(true);
     setError(null);
     try {
-      setCreated(
-        await createReport({
-          type,
-          content: content.trim(),
-          address: address.trim(),
-          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
-        }),
-      );
+      const response = await createReport({
+        type,
+        content: content.trim(),
+        address: address.trim(),
+        ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+      });
+      saveReport(response); // 내 제보 목록에 보이도록 번호와 viewToken을 이 브라우저에 저장한다
+      setCreated(response);
     } catch (err) {
       setError(errorMessage(err)); // 서버 오류 문구를 그대로 보여 준다
     } finally {

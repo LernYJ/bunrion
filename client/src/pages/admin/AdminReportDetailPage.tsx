@@ -33,6 +33,8 @@ import {
   type Report,
   type ReportStatus,
 } from '../../mock/reports';
+import { AdminLocationMapCard } from './AdminLocationMapCard';
+import { AdminPhotoEvidenceCard } from './AdminPhotoEvidenceCard';
 
 type DetailLocationState = {
   orderedIds?: unknown;
@@ -71,6 +73,7 @@ export function AdminReportDetailPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [orderedIds, setOrderedIds] = useState<number[]>(() => stateOrderedIds ?? []);
   const [loading, setLoading] = useState(true);
+  const [reloadingPhotos, setReloadingPhotos] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -101,12 +104,15 @@ export function AdminReportDetailPage() {
     };
   }, [isLoggedIn, location.state]);
 
-  const loadReportDetail = useCallback(async () => {
-    setLoading(true);
-    setFeedbackMessage('');
+  const loadReportDetail = useCallback(async (options?: { keepView?: boolean }) => {
+    const keepView = Boolean(options?.keepView);
+    if (!keepView) {
+      setLoading(true);
+      setFeedbackMessage('');
+      setConfirmTargetStatus(null);
+      setSnackbarOpen(false);
+    }
     setErrorMessage('');
-    setConfirmTargetStatus(null);
-    setSnackbarOpen(false);
     try {
       const data = await getReport(parsedId);
       if (!mountedRef.current) return;
@@ -117,11 +123,23 @@ export function AdminReportDetailPage() {
         error instanceof Error ? error.message : '제보 상세 정보를 불러오는 중 오류가 발생했습니다.',
       );
     } finally {
-      if (mountedRef.current) {
+      if (mountedRef.current && !keepView) {
         setLoading(false);
       }
     }
   }, [parsedId]);
+
+  const handleReloadPhotos = useCallback(async () => {
+    if (reloadingPhotos) return;
+    setReloadingPhotos(true);
+    try {
+      await loadReportDetail({ keepView: true });
+    } finally {
+      if (mountedRef.current) {
+        setReloadingPhotos(false);
+      }
+    }
+  }, [loadReportDetail, reloadingPhotos]);
 
   useEffect(() => {
     if (!isLoggedIn) return;
@@ -458,11 +476,34 @@ export function AdminReportDetailPage() {
                 />
               </Stack>
 
-              <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center' }}>
-                <ScheduleOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                <Typography variant="body2" color="text.secondary" className="tabular-nums">
-                  {formatReportDateKst(report.createdAt)}
-                </Typography>
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={{ xs: 0.5, sm: 1.5 }}
+                useFlexGap
+                sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, flexWrap: 'wrap' }}
+              >
+                <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center' }}>
+                  <ScheduleOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                  <Typography variant="body2" color="text.secondary" className="tabular-nums">
+                    {formatReportDateKst(report.createdAt)}
+                  </Typography>
+                </Stack>
+                {report.updatedAt && (
+                  <Typography
+                    variant="caption"
+                    className="tabular-nums"
+                    sx={{
+                      px: 1,
+                      py: 0.25,
+                      borderRadius: 1,
+                      bgcolor: '#F1F5F9',
+                      color: '#334155',
+                      fontWeight: 600,
+                    }}
+                  >
+                    최근 상태 반영: {formatReportDateKst(report.updatedAt)}
+                  </Typography>
+                )}
               </Stack>
             </Stack>
 
@@ -512,8 +553,14 @@ export function AdminReportDetailPage() {
                   </Typography>
                 </Stack>
                 <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                  {report.address}
+                  {report.address || '등록된 주소 없음'}
                 </Typography>
+                <AdminLocationMapCard
+                  reportId={report.id}
+                  address={report.address ?? ''}
+                  lat={report.lat}
+                  lng={report.lng}
+                />
               </Box>
 
               <Box>
@@ -531,6 +578,16 @@ export function AdminReportDetailPage() {
                   <Typography variant="body1">{report.content}</Typography>
                 </Box>
               </Box>
+
+              {((report.photoUrls?.length ?? 0) > 0 || (report.photoCount ?? 0) > 0) && (
+                <AdminPhotoEvidenceCard
+                  photoUrls={report.photoUrls}
+                  photoCount={report.photoCount}
+                  reportId={report.id}
+                  onReloadPhotos={handleReloadPhotos}
+                  reloadingPhotos={reloadingPhotos}
+                />
+              )}
 
               {report.urgency && (
                 <Box>
