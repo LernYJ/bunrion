@@ -17,7 +17,7 @@ import {
 } from '@mui/material';
 import { useState, type FormEvent } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import { ADDRESS_NOT_SPECIFIC, isSpecificAddress } from '../../../../shared/address';
+import { isSpecificAddress } from '../../../../shared/address';
 import { REPORT_TYPES, type Report, type ReportType } from '../../../../shared/types';
 import { createReport } from '../../api/reports';
 import { errorMessage } from './apiHelpers';
@@ -77,13 +77,14 @@ export function ReportPage() {
   const addressEmpty = address.trim().length === 0;
   // 핀이 있으면 주소가 짧아도 찾아갈 수 있다. 핀이 없으면 번지까지 필요하다 (shared/address.ts, 서버와 같은 규칙)
   const addressProblem = addressEmpty
-    ? '주소를 입력해 주세요.'
+    ? '위 버튼으로 주소를 넣어 주세요.'
     : !coords && !isSpecificAddress(address)
-      ? ADDRESS_NOT_SPECIFIC
+      ? '번지까지 있는 주소가 필요해요. 도로명 주소 찾기로 고르거나 지도에 핀을 찍어 주세요.'
       : null;
+  // 버튼으로 넣은 주소는 칸을 떠나는 동작(blur)이 없으므로, 주소가 있는데 부족하면 바로 알려 준다
+  const showAddressProblem = addressProblem !== null && (touched.address || !addressEmpty);
   const canSubmit = !contentEmpty && !addressProblem && !submitting && !photoUploading;
 
-  // 주소를 직접 고치면 좌표와 주소가 어긋날 수 있으므로 좌표를 지운다.
   const handleSituationChip = (phrase: string) => {
     setContent((prev) => {
       const trimmed = prev.trim();
@@ -93,6 +94,7 @@ export function ReportPage() {
     });
   };
 
+  // 주소가 바뀌면 옛 좌표와 어긋날 수 있으므로 좌표를 지운다.
   const handleAddressChange = (nextAddress: string) => {
     setAddress(nextAddress);
     setCoords(undefined);
@@ -263,8 +265,8 @@ export function ReportPage() {
               onLocationChange={handleLocationChange}
               onClearLocation={() => setCoords(undefined)}
               onAddressBlur={() => setTouched((t) => ({ ...t, address: true }))}
-              error={touched.address && addressProblem !== null}
-              helperText={(touched.address && addressProblem) || ' '}
+              error={showAddressProblem}
+              helperText={showAddressProblem ? addressProblem : '건물 뒤편, 전봇대 옆처럼 자세한 위치는 내용에 적어 주세요.'}
             />
 
             <ReportPhotoField
