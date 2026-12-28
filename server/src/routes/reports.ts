@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { ADDRESS_NOT_SPECIFIC, isSpecificAddress } from '../../../shared/address';
 import {
   MAX_REPORT_PHOTOS,
   REPORT_STATUSES,
@@ -64,6 +65,8 @@ const updateStatusSchema = z.object({
   status: z.enum(REPORT_STATUSES as [ReportStatus, ...ReportStatus[]], { error: INVALID_STATUS }),
 });
 
+const updateInvalidSchema = z.object({ isInvalid: z.boolean() });
+
 function sendError(res: import('express').Response, code: number, message: string) {
   const body: ErrorResponse = { error: message };
   res.status(code).json(body);
@@ -81,6 +84,11 @@ reportsRouter.post('/', async (req, res) => {
 
   const { lat, lng, photoIds, ...rest } = parsed.data;
   const hasLocation = lat !== undefined && lng !== undefined; // 하나만 오면 둘 다 버린다
+  // 사진을 연결하기 전에 확인한다 → 거절해도 사진은 그대로 다시 쓸 수 있다
+  if (!hasLocation && !isSpecificAddress(rest.address)) {
+    sendError(res, 400, ADDRESS_NOT_SPECIFIC);
+    return;
+  }
   const normalizedPhotoIds = photoIds?.length ? photoIds : undefined;
 
   if (normalizedPhotoIds) {
@@ -111,16 +119,17 @@ reportsRouter.post('/', async (req, res) => {
   res.status(201).json(body);
 });
 
-// GET /api/reports?type=&status= → Report[]
+// GET /api/reports?type=&status=&invalid= → Report[]
+// '잘못된 신고'는 빼고 준다. invalid=true면 반대로 잘못된 신고만 준다
 // 미전달이나 빈 문자열("")은 필터 제외, 목록에 없는 값이면 400
 // 담당자로 확인됐을 때만 좌표를 넣는다
 reportsRouter.get('/', requireAdmin, async (req, res) => {
-  const { type, status } = req.query;
+  const { type, status, invalid } = req.query;
 
   const isValid = (value: unknown, allowed: readonly string[]) =>
     value === undefined || value === '' || (typeof value === 'string' && allowed.includes(value));
 
-  if (!isValid(type, REPORT_TYPES) || !isValid(status, REPORT_STATUSES)) {
+  if (!isValid(type, REPORT_TYPES) || !isValid(status, REPORT_STATUSES) || !isValid(invalid, ['true', 'false'])) {
     sendError(res, 400, '유효하지 않은 필터 값입니다.');
     return;
   }
@@ -128,6 +137,7 @@ reportsRouter.get('/', requireAdmin, async (req, res) => {
   const reports = await reportStore.list({
     type: type ? (type as ReportType) : undefined,
     status: status ? (status as ReportStatus) : undefined,
+    invalid: invalid === 'true',
   });
   res.json(reports.map((report) => (res.locals.isAdmin ? toFullReport(report) : toPublicReport(report))));
 });
@@ -166,4 +176,19 @@ reportsRouter.patch('/:id', requireAdmin, async (req, res) => {
   if (!report) return sendError(res, 404, NOT_FOUND);
 
   res.json(res.locals.isAdmin ? toFullReport(report) : toPublicReport(report));
+});
+
+// PATCH /api/reports/:id/invalid (body: { isInvalid }) → 바뀐 Report
+// 지우지 않고 표시만 한다. false를 보내면 되돌린다
+reportsRouter.patch('/:id/invalid', requireAdmin, async (req, res) => {
+  const id = parseId(String(req.params.id));
+  if (id === null) return sendError(res, 400, INVALID_ID);
+
+  const parsed = updateInvalidSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return sendError(res, 400, 'isInvalid 값은 true 또는 false여야 합니다.');
+
+  const report = await reportStore.setInvalid(id, parsed.data.isInvalid);
+  if (!report) return sendError(res, 404, NOT_FOUND);
+
+  res.json(toFullReport(report));
 });

@@ -17,6 +17,7 @@
 | GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 401 | — |
 | GET | `/api/reports/:id` | 200 `Report` | 400, 404 | — |
 | PATCH | `/api/reports/:id` | 200 `Report` | 400, 401, 404 | — |
+| PATCH | `/api/reports/:id/invalid` | 200 `Report` | 400, 401, 404 | — |
 | POST | `/api/photos` | 201 `UploadPhotoResponse` | 400, 413 | — |
 | POST | `/api/admin/login` | 200 `AdminLoginResponse` | 400, 401, 429 | — |
 
@@ -115,6 +116,7 @@ GET /api/items/1
 서버가 `id`, `status`(`"접수"`), `createdAt`을 채워서 저장한다. 클라이언트가 `urgency`를 전달하더라도 무시하며, 미지정 시 응답 객체에서 `urgency` 키를 생략한다.
 - `type`은 `REPORT_TYPES`(`'무단투기' | '오배출' | '수거누락' | '기타'`) 중 하나여야 하며, 그 외 값이면 `400 ErrorResponse`를 반환한다.
 - `content`와 `address`는 빈 문자열 또는 공백만 있는 경우(`.trim().length === 0`) 모두 `400 ErrorResponse`로 차단한다.
+- 좌표(`lat`, `lng`)가 없으면 `address`에 동·로·길 이름과 번지가 있어야 한다 (예: `둔산동 123`, `둔산로 100`). 없으면 400. 규칙은 `shared/address.ts` 한 곳에 있고 화면과 서버가 함께 쓴다.
 
 **좌표와 사진 (모두 선택)**
 - `lat`은 -90~90, `lng`는 -180~180 사이의 숫자. 벗어나거나 숫자가 아니면 400
@@ -269,6 +271,13 @@ Content-Type: application/json
 ```json
 { "error": "신고를 찾을 수 없습니다." }
 ```
+
+### 제보 반려 — `PATCH /api/reports/:id/invalid`
+
+- 담당자만 할 수 있다. 본문은 `{ "isInvalid": true }`, 되돌릴 때는 `{ "isInvalid": false }`
+- **지우지 않고 표시만 한다.** 처리 상태와 `updatedAt`은 바뀌지 않는다.
+- 처리한 제보에는 `"isInvalid": true`가 들어 있다. 아니면 칸 자체가 없다. 번호로 조회하면 누구에게나 보인다.
+- 신고 목록(4번)에서는 빠진다. `GET /api/reports?invalid=true`로 부르면 반려한 제보만 온다.
 
 ---
 

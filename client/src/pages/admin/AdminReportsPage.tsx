@@ -40,6 +40,7 @@ import { getReports } from '../../api/reports';
 import { AdminReportsMapView } from './AdminReportsMapView';
 import {
   DAEJEON_DISTRICTS,
+  INVALID_REPORT_STYLE,
   REPORT_STATUSES,
   REPORT_STATUS_STYLE,
   REPORT_TYPES,
@@ -140,7 +141,8 @@ function formatFetchedTimeKst(date: Date): string {
 export function AdminReportsPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [reports, setReports] = useState<Report[]>([]);
+  const [normalReports, setNormalReports] = useState<Report[]>([]);
+  const [invalidReports, setInvalidReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
@@ -149,6 +151,8 @@ export function AdminReportsPage() {
   const typeFilter = parseTypeParam(searchParams.get('type'));
   const districtFilter = parseDistrictParam(searchParams.get('district'));
   const sortMode = parseSortParam(searchParams.get('sort'));
+  const showInvalid = searchParams.get('invalid') === '1'; // '반려 내역' 탭
+  const reports = showInvalid ? invalidReports : normalReports;
   const urlQuery = searchParams.get('q') ?? '';
   const [searchQuery, setSearchQuery] = useState(urlQuery);
   const [showDetailFilters, setShowDetailFilters] = useState(false);
@@ -186,9 +190,11 @@ export function AdminReportsPage() {
     setLoading(true);
     setErrorMessage('');
     try {
-      const data = await getReports();
+      // 탭에 두 건수를 모두 보여 주므로 함께 불러온다
+      const [normal, invalid] = await Promise.all([getReports(), getReports({ invalid: true })]);
       if (!mountedRef.current) return;
-      setReports(data);
+      setNormalReports(normal);
+      setInvalidReports(invalid);
       setLastFetchedAt(formatFetchedTimeKst(new Date()));
     } catch (error) {
       if (!mountedRef.current) return;
@@ -307,6 +313,19 @@ export function AdminReportsPage() {
     updateParam('status', statusFilter === target ? '' : target);
   };
 
+  const handleTabChange = (invalid: boolean) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('status'); // 반려 내역에는 상태 카드가 없어서, 남겨 두면 풀 방법이 없다
+        if (invalid) next.set('invalid', '1');
+        else next.delete('invalid');
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
   const handleResetFilters = () => {
     setSearchQuery('');
     setSearchParams(
@@ -381,7 +400,34 @@ export function AdminReportsPage() {
         </Stack>
       </Stack>
 
-      {/* 통합 요약 카드: 위=상태별 건수 탭 / 아래=전체 100% 비율 3색 누적 막대 */}
+      <ToggleButtonGroup
+        size="small"
+        exclusive
+        value={showInvalid ? 'invalid' : 'normal'}
+        onChange={(_e, next) => {
+          if (next) handleTabChange(next === 'invalid');
+        }}
+        aria-label="일반 제보와 반려 내역 전환"
+        sx={{
+          alignSelf: 'flex-start',
+          bgcolor: 'background.paper',
+          '& .MuiToggleButton-root': { px: 2, minHeight: 40, fontWeight: 600, textTransform: 'none' },
+          '& .MuiToggleButton-root[value="invalid"].Mui-selected': {
+            bgcolor: INVALID_REPORT_STYLE.bg,
+            color: INVALID_REPORT_STYLE.color,
+          },
+        }}
+      >
+        <ToggleButton value="normal">일반 제보{lastFetchedAt && ` (${normalReports.length})`}</ToggleButton>
+        <ToggleButton value="invalid">반려 내역{lastFetchedAt && ` (${invalidReports.length})`}</ToggleButton>
+      </ToggleButtonGroup>
+
+      {showInvalid ? (
+        <Alert severity="warning">
+          반려한 제보입니다. 일반 제보의 건수와 처리 비중에는 들어가지 않습니다.
+        </Alert>
+      ) : (
+      /* 통합 요약 카드: 위=상태별 건수 탭 / 아래=전체 100% 비율 3색 누적 막대 */
       <Card
         sx={{
           borderWidth: '1.5px',
@@ -607,6 +653,7 @@ export function AdminReportsPage() {
           )}
         </Box>
       </Card>
+      )}
 
       <Card
         sx={{
@@ -660,7 +707,7 @@ export function AdminReportsPage() {
             />
 
             <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexShrink: 0, flexWrap: 'wrap' }}>
-              <ToggleButtonGroup
+              {!showInvalid && <ToggleButtonGroup
                 size="small"
                 exclusive
                 value={viewMode}
@@ -688,7 +735,7 @@ export function AdminReportsPage() {
                   <MapOutlinedIcon sx={{ fontSize: 18, mr: 0.5 }} />
                   지도 ({mappedFilteredCount})
                 </ToggleButton>
-              </ToggleButtonGroup>
+              </ToggleButtonGroup>}
 
               <Select
                 size="small"
@@ -1022,6 +1069,12 @@ export function AdminReportsPage() {
               </Button>
             </Stack>
           </CardContent>
+        ) : showInvalid && reports.length === 0 ? (
+          <CardContent sx={{ py: 6, textAlign: 'center' }}>
+            <Typography variant="body1" sx={{ fontWeight: 600 }}>
+              반려한 제보가 없습니다.
+            </Typography>
+          </CardContent>
         ) : filteredReports.length === 0 ? (
           <CardContent sx={{ py: 6, textAlign: 'center' }}>
             <Stack spacing={2} sx={{ alignItems: 'center' }}>
@@ -1041,7 +1094,7 @@ export function AdminReportsPage() {
               </Button>
             </Stack>
           </CardContent>
-        ) : viewMode === 'map' ? (
+        ) : viewMode === 'map' && !showInvalid ? (
           <AdminReportsMapView
             reports={filteredReports}
             orderedIds={orderedIds}
@@ -1050,7 +1103,7 @@ export function AdminReportsPage() {
         ) : (
           <List disablePadding>
             {filteredReports.map((report, index) => {
-              const statusStyle = REPORT_STATUS_STYLE[report.status];
+              const statusStyle = report.isInvalid ? INVALID_REPORT_STYLE : REPORT_STATUS_STYLE[report.status];
               const typeStyle = REPORT_TYPE_STYLE[report.type];
               const photoCount = report.photoCount ?? 0;
               const hasCoords =
@@ -1175,7 +1228,7 @@ export function AdminReportsPage() {
                         {formatReportDateKst(report.createdAt)}
                       </Typography>
                       <Chip
-                        label={report.status}
+                        label={report.isInvalid ? '반려됨' : report.status}
                         size="small"
                         sx={{
                           height: 24,

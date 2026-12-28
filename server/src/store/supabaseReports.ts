@@ -5,7 +5,7 @@ import { StorageError, type ReportStore, type StoredReport } from './types';
 // 제보를 Supabase(PostgreSQL)의 reports 테이블에 저장한다. 테이블은 server/supabase/01_schema.sql로 만든다.
 
 const COLUMNS =
-  'id, type, content, address, status, createdAt, updatedAt, urgency, lat, lng, photoIds, viewTokenHash';
+  'id, type, content, address, status, createdAt, updatedAt, urgency, lat, lng, photoIds, isInvalid, viewTokenHash';
 
 /** 테이블의 한 줄. DB는 빈 칸을 null로 준다 */
 type ReportRow = {
@@ -20,6 +20,7 @@ type ReportRow = {
   lat: number | null;
   lng: number | null;
   photoIds: string[] | null;
+  isInvalid: boolean;
   viewTokenHash: string | null;
 };
 
@@ -33,6 +34,7 @@ function toStoredReport(row: ReportRow): StoredReport {
     lat: row.lat ?? undefined,
     lng: row.lng ?? undefined,
     photoIds: row.photoIds?.length ? row.photoIds : undefined,
+    isInvalid: row.isInvalid || undefined,
   };
 }
 
@@ -57,8 +59,8 @@ export function createSupabaseReports(url: string, secretKey: string): ReportSto
       return toStoredReport(row as ReportRow);
     },
 
-    async list({ type, status }) {
-      let query = supabase.from('reports').select(COLUMNS);
+    async list({ type, status, invalid = false }) {
+      let query = supabase.from('reports').select(COLUMNS).eq('isInvalid', invalid);
       if (type) query = query.eq('type', type);
       if (status) query = query.eq('status', status);
       // Supabase는 한 번에 최대 1,000줄까지 준다. 그보다 많아지면 페이지를 나눠야 한다
@@ -75,6 +77,19 @@ export function createSupabaseReports(url: string, secretKey: string): ReportSto
       if (!Number.isSafeInteger(id)) return undefined; // DB가 담을 수 없는 큰 번호 → 없는 제보로 본다
       const row = check(
         await supabase.from('reports').select(COLUMNS).eq('id', id).maybeSingle<ReportRow>(),
+      );
+      return row ? toStoredReport(row) : undefined;
+    },
+
+    async setInvalid(id, isInvalid) {
+      if (!Number.isSafeInteger(id)) return undefined;
+      const row = check(
+        await supabase
+          .from('reports')
+          .update({ isInvalid })
+          .eq('id', id)
+          .select(COLUMNS)
+          .maybeSingle<ReportRow>(),
       );
       return row ? toStoredReport(row) : undefined;
     },

@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import { useState, type FormEvent } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { ADDRESS_NOT_SPECIFIC, isSpecificAddress } from '../../../../shared/address';
 import { REPORT_TYPES, type Report, type ReportType } from '../../../../shared/types';
 import { createReport } from '../../api/reports';
 import { errorMessage } from './apiHelpers';
@@ -74,7 +75,13 @@ export function ReportPage() {
   // 서버가 공백만 있는 값도 거부하므로 화면에서도 trim 기준으로 막는다 (shared/API.md 3번).
   const contentEmpty = content.trim().length === 0;
   const addressEmpty = address.trim().length === 0;
-  const canSubmit = !contentEmpty && !addressEmpty && !submitting && !photoUploading;
+  // 핀이 있으면 주소가 짧아도 찾아갈 수 있다. 핀이 없으면 번지까지 필요하다 (shared/address.ts, 서버와 같은 규칙)
+  const addressProblem = addressEmpty
+    ? '주소를 입력해 주세요.'
+    : !coords && !isSpecificAddress(address)
+      ? ADDRESS_NOT_SPECIFIC
+      : null;
+  const canSubmit = !contentEmpty && !addressProblem && !submitting && !photoUploading;
 
   // 주소를 직접 고치면 좌표와 주소가 어긋날 수 있으므로 좌표를 지운다.
   const handleSituationChip = (phrase: string) => {
@@ -256,8 +263,8 @@ export function ReportPage() {
               onLocationChange={handleLocationChange}
               onClearLocation={() => setCoords(undefined)}
               onAddressBlur={() => setTouched((t) => ({ ...t, address: true }))}
-              error={touched.address && addressEmpty}
-              helperText={touched.address && addressEmpty ? '주소를 입력해 주세요.' : ' '}
+              error={touched.address && addressProblem !== null}
+              helperText={(touched.address && addressProblem) || ' '}
             />
 
             <ReportPhotoField

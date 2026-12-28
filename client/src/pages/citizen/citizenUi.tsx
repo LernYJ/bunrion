@@ -23,6 +23,18 @@ export function StatusChip({ status, size = 'small' }: { status: ReportStatus; s
   );
 }
 
+/** 담당자가 반려한 제보. 상태 칩 대신 보여 준다 */
+export function InvalidChip({ size = 'small' }: { size?: 'small' | 'medium' }) {
+  return (
+    <Chip
+      label="반려됨"
+      size={size}
+      // '처리중'(노란색)과 헷갈리지 않게 테두리가 있는 주황색으로 둔다
+      sx={{ bgcolor: '#FFF7ED', color: '#C2410C', border: '1px solid #FDBA74', fontWeight: 600 }}
+    />
+  );
+}
+
 /** '자주 틀려요' 칩: 연한 초록 바탕 + 진한 초록 글자 */
 export function CommonMistakeChip() {
   return (

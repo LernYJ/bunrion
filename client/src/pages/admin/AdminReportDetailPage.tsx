@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import {
@@ -19,11 +20,13 @@ import {
   Skeleton,
   Snackbar,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { getReport, getReports, updateReportStatus } from '../../api/reports';
+import { getReport, getReports, updateReportInvalid, updateReportStatus } from '../../api/reports';
 import {
+  INVALID_REPORT_STYLE,
   REPORT_STATUSES,
   REPORT_STATUS_STYLE,
   REPORT_TYPE_STYLE,
@@ -78,6 +81,7 @@ export function AdminReportDetailPage() {
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [confirmTargetStatus, setConfirmTargetStatus] = useState<ReportStatus | null>(null);
+  const [confirmInvalidOpen, setConfirmInvalidOpen] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const mountedRef = useRef(true);
   const isLoggedIn = getAdminDemoSession();
@@ -172,6 +176,36 @@ export function AdminReportDetailPage() {
       setErrorMessage(
         error instanceof Error ? error.message : '처리 상태 변경 중 오류가 발생했습니다.',
       );
+    } finally {
+      if (mountedRef.current) {
+        setUpdating(false);
+      }
+    }
+  };
+
+  const handleInvalidChange = async (isInvalid: boolean) => {
+    setConfirmInvalidOpen(false);
+    if (!report || updating) return;
+    setUpdating(true);
+    setErrorMessage('');
+    try {
+      const updated = await updateReportInvalid(report.id, isInvalid);
+      if (!mountedRef.current) return;
+      if (!updated) {
+        setErrorMessage('해당 제보를 찾을 수 없어 처리하지 못했습니다.');
+        return;
+      }
+      // 되돌리면 응답에 isInvalid 칸이 없다 → 따로 적어야 옛 값(true)이 남지 않는다
+      setReport((prev) => (prev ? { ...prev, ...updated, isInvalid: updated.isInvalid } : updated));
+      setFeedbackMessage(
+        isInvalid
+          ? `신고 #${updated.id}을(를) 반려했습니다. 목록의 '반려 내역'에서 볼 수 있습니다.`
+          : `신고 #${updated.id}의 반려를 취소했습니다. 일반 제보로 돌아갑니다.`,
+      );
+      setSnackbarOpen(true);
+    } catch (error) {
+      if (!mountedRef.current) return;
+      setErrorMessage(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
     } finally {
       if (mountedRef.current) {
         setUpdating(false);
@@ -349,7 +383,7 @@ export function AdminReportDetailPage() {
     );
   }
 
-  const statusStyle = REPORT_STATUS_STYLE[report.status];
+  const statusStyle = report.isInvalid ? INVALID_REPORT_STYLE : REPORT_STATUS_STYLE[report.status];
   const typeStyle = REPORT_TYPE_STYLE[report.type];
   const currentIndex = orderedIds.indexOf(report.id);
   const hasSequence = currentIndex !== -1 && orderedIds.length > 0;
@@ -449,6 +483,24 @@ export function AdminReportDetailPage() {
         </Alert>
       )}
 
+      {report.isInvalid && (
+        <Alert
+          severity="warning"
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              disabled={updating}
+              onClick={() => void handleInvalidChange(false)}
+            >
+              반려 취소
+            </Button>
+          }
+        >
+          반려한 제보입니다. 목록의 &apos;반려 내역&apos;에서만 보입니다.
+        </Alert>
+      )}
+
       <Card>
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
           <Stack spacing={3}>
@@ -465,7 +517,7 @@ export function AdminReportDetailPage() {
                   sx={{ fontWeight: 700, bgcolor: typeStyle.bg, color: typeStyle.color }}
                 />
                 <Chip
-                  label={`현재 상태: ${report.status}`}
+                  label={`현재 상태: ${report.isInvalid ? '반려됨' : report.status}`}
                   size="small"
                   sx={{
                     fontWeight: 700,
@@ -496,9 +548,29 @@ export function AdminReportDetailPage() {
                   mb: 1,
                 }}
               >
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  처리 상태 변경 (다음 단계는 즉시 반영 · 이전 단계는 확인 후 변경)
-                </Typography>
+                <Stack direction="row" spacing={0.5} useFlexGap sx={{ alignItems: 'center' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                    처리 상태 변경
+                  </Typography>
+                  <Tooltip
+                    title="다음 단계는 즉시 반영 · 이전 단계는 확인 후 변경"
+                    arrow
+                    placement="top"
+                    enterTouchDelay={0}
+                  >
+                    <InfoOutlinedIcon
+                      aria-label="처리 상태 변경 안내"
+                      tabIndex={0}
+                      sx={{
+                        fontSize: 15,
+                        color: 'text.secondary',
+                        cursor: 'help',
+                        outline: 'none',
+                        '&:hover, &:focus-visible': { color: 'text.primary' },
+                      }}
+                    />
+                  </Tooltip>
+                </Stack>
                 {report.updatedAt && (
                   <Typography
                     variant="caption"
@@ -525,7 +597,7 @@ export function AdminReportDetailPage() {
                     <Button
                       key={status}
                       variant={isCurrent ? 'contained' : 'outlined'}
-                      disabled={updating}
+                      disabled={updating || report.isInvalid} // 반려한 제보는 반려를 취소한 뒤에 상태를 바꾼다
                       onClick={() => handleStatusClick(status)}
                       startIcon={isCurrent ? <CheckCircleOutlineIcon /> : undefined}
                       sx={{
@@ -612,9 +684,54 @@ export function AdminReportDetailPage() {
                 </Box>
               )}
             </Stack>
+
+            {!report.isInvalid && (
+              <>
+                <Divider />
+                <Button
+                  variant="outlined"
+                  color="error"
+                  disabled={updating}
+                  onClick={() => setConfirmInvalidOpen(true)}
+                  sx={{ alignSelf: { sm: 'flex-start' } }}
+                >
+                  제보 반려하기
+                </Button>
+              </>
+            )}
           </Stack>
         </CardContent>
       </Card>
+
+      <Dialog
+        open={confirmInvalidOpen}
+        onClose={() => setConfirmInvalidOpen(false)}
+        aria-labelledby="invalid-dialog-title"
+        aria-describedby="invalid-dialog-description"
+      >
+        <DialogTitle id="invalid-dialog-title" sx={{ fontWeight: 700 }}>
+          이 제보를 반려할까요?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="invalid-dialog-description" sx={{ color: 'text.secondary' }}>
+            신고 #{report.id}이(가) &apos;반려 내역&apos;으로 옮겨지고, 제보한 사람에게는 반려됐다고 보입니다. 지워지는 것은
+            아니며 나중에 취소할 수 있습니다.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button
+            variant="outlined"
+            color="inherit"
+            onClick={() => setConfirmInvalidOpen(false)}
+            sx={{ color: 'text.secondary', borderColor: 'divider' }}
+          >
+            취소
+          </Button>
+          <Button variant="contained" color="error" onClick={() => void handleInvalidChange(true)}>
+            반려하기
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog
         open={confirmTargetStatus !== null}

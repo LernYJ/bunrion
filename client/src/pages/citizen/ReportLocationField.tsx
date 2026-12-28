@@ -13,14 +13,12 @@ import {
   Button,
   Chip,
   CircularProgress,
-  ClickAwayListener,
   Dialog,
   DialogContent,
   DialogTitle,
   IconButton,
   Stack,
   TextField,
-  Tooltip,
   Typography,
 } from '@mui/material';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -87,7 +85,6 @@ export function ReportLocationField({
   const [postcodeLoading, setPostcodeLoading] = useState(false);
   const [postcodeError, setPostcodeError] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
-  const [locationInfoOpen, setLocationInfoOpen] = useState(false);
   const [notice, setNotice] = useState<{ severity: 'info' | 'warning' | 'success'; text: string } | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
@@ -384,40 +381,10 @@ export function ReportLocationField({
           >
             {gpsLoading ? '위치 확인 중…' : '현재 위치로 입력'}
           </Button>
-          <ClickAwayListener onClickAway={() => setLocationInfoOpen(false)}>
-            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center' }}>
-              <Tooltip
-                title="위치는 제보할 곳을 정하는 데만 써요. 좌표를 주소로 바꾸려고 OpenStreetMap에 보내요."
-                open={locationInfoOpen || undefined}
-                onClose={() => setLocationInfoOpen(false)}
-                onOpen={() => setLocationInfoOpen(true)}
-                arrow
-                placement="top"
-                enterTouchDelay={0}
-                leaveTouchDelay={4000}
-              >
-                <Button
-                  type="button"
-                  size="small"
-                  color="inherit"
-                  aria-label="위치 정보 안내"
-                  endIcon={<InfoOutlinedIcon sx={{ fontSize: 15 }} />}
-                  onClick={() => setLocationInfoOpen((prev) => !prev)}
-                  sx={{
-                    px: 0.75,
-                    py: 0.25,
-                    fontSize: '0.75rem',
-                    fontWeight: 500,
-                    color: 'text.secondary',
-                    minWidth: 'auto',
-                  }}
-                >
-                  위치 정보 안내
-                </Button>
-              </Tooltip>
-            </Box>
-          </ClickAwayListener>
         </Stack>
+        <Typography variant="caption" color="text.secondary">
+          위치는 제보할 곳을 정하는 데만 써요. 좌표를 주소로 바꾸려고 OpenStreetMap에 보내요.
+        </Typography>
       </Stack>
 
       {/* 관할 자치구 자동 인식 배지 */}
