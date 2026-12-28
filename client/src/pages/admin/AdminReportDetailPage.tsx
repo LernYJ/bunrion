@@ -24,6 +24,7 @@ import {
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getReport, getReports, updateReportInvalid, updateReportStatus } from '../../api/reports';
 import {
+  INVALID_REPORT_STYLE,
   REPORT_STATUSES,
   REPORT_STATUS_STYLE,
   REPORT_TYPE_STYLE,
@@ -196,8 +197,8 @@ export function AdminReportDetailPage() {
       setReport((prev) => (prev ? { ...prev, ...updated, isInvalid: updated.isInvalid } : updated));
       setFeedbackMessage(
         isInvalid
-          ? `신고 #${updated.id}을(를) 잘못된 신고로 처리했습니다. 제보 목록에서 보이지 않습니다.`
-          : `신고 #${updated.id}을(를) 제보 목록으로 되돌렸습니다.`,
+          ? `신고 #${updated.id}을(를) 반려했습니다. 목록의 '반려 내역'에서 볼 수 있습니다.`
+          : `신고 #${updated.id}의 반려를 취소했습니다. 일반 제보로 돌아갑니다.`,
       );
       setSnackbarOpen(true);
     } catch (error) {
@@ -380,7 +381,7 @@ export function AdminReportDetailPage() {
     );
   }
 
-  const statusStyle = REPORT_STATUS_STYLE[report.status];
+  const statusStyle = report.isInvalid ? INVALID_REPORT_STYLE : REPORT_STATUS_STYLE[report.status];
   const typeStyle = REPORT_TYPE_STYLE[report.type];
   const currentIndex = orderedIds.indexOf(report.id);
   const hasSequence = currentIndex !== -1 && orderedIds.length > 0;
@@ -490,11 +491,11 @@ export function AdminReportDetailPage() {
               disabled={updating}
               onClick={() => void handleInvalidChange(false)}
             >
-              되돌리기
+              반려 취소
             </Button>
           }
         >
-          잘못된 신고로 처리한 제보입니다. 제보 목록에는 보이지 않습니다.
+          반려한 제보입니다. 목록의 &apos;반려 내역&apos;에서만 보입니다.
         </Alert>
       )}
 
@@ -514,7 +515,7 @@ export function AdminReportDetailPage() {
                   sx={{ fontWeight: 700, bgcolor: typeStyle.bg, color: typeStyle.color }}
                 />
                 <Chip
-                  label={`현재 상태: ${report.status}`}
+                  label={`현재 상태: ${report.isInvalid ? '반려됨' : report.status}`}
                   size="small"
                   sx={{
                     fontWeight: 700,
@@ -569,7 +570,7 @@ export function AdminReportDetailPage() {
                     <Button
                       key={status}
                       variant={isCurrent ? 'contained' : 'outlined'}
-                      disabled={updating || report.isInvalid} // 잘못된 신고는 되돌린 뒤에 상태를 바꾼다
+                      disabled={updating || report.isInvalid} // 반려한 제보는 반려를 취소한 뒤에 상태를 바꾼다
                       onClick={() => handleStatusClick(status)}
                       startIcon={isCurrent ? <CheckCircleOutlineIcon /> : undefined}
                       sx={{
@@ -667,7 +668,7 @@ export function AdminReportDetailPage() {
                   onClick={() => setConfirmInvalidOpen(true)}
                   sx={{ alignSelf: { sm: 'flex-start' } }}
                 >
-                  잘못된 신고로 처리
+                  제보 반려하기
                 </Button>
               </>
             )}
@@ -682,12 +683,12 @@ export function AdminReportDetailPage() {
         aria-describedby="invalid-dialog-description"
       >
         <DialogTitle id="invalid-dialog-title" sx={{ fontWeight: 700 }}>
-          잘못된 신고로 처리할까요?
+          이 제보를 반려할까요?
         </DialogTitle>
         <DialogContent>
           <DialogContentText id="invalid-dialog-description" sx={{ color: 'text.secondary' }}>
-            신고 #{report.id}이(가) 제보 목록에서 사라지고, 제보한 사람에게는 잘못된 신고로 처리됐다고 보입니다.
-            지워지는 것은 아니며 나중에 되돌릴 수 있습니다.
+            신고 #{report.id}이(가) &apos;반려 내역&apos;으로 옮겨지고, 제보한 사람에게는 반려됐다고 보입니다. 지워지는 것은
+            아니며 나중에 취소할 수 있습니다.
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
@@ -700,7 +701,7 @@ export function AdminReportDetailPage() {
             취소
           </Button>
           <Button variant="contained" color="error" onClick={() => void handleInvalidChange(true)}>
-            잘못된 신고로 처리
+            반려하기
           </Button>
         </DialogActions>
       </Dialog>

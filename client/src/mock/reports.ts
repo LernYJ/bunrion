@@ -139,6 +139,9 @@ export const REPORT_STATUS_STYLE: Record<
   완료: { bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' },
 };
 
+/** 반려한 제보의 색. 처리 상태 3개와 겹치지 않는 주황색 */
+export const INVALID_REPORT_STYLE = { bg: '#FFF7ED', color: '#C2410C', border: '#FDBA74' };
+
 export const DAEJEON_DISTRICTS = ['서구', '유성구', '중구', '대덕구', '동구'] as const;
 export type ReportDistrict = (typeof DAEJEON_DISTRICTS)[number] | '기타';
 
