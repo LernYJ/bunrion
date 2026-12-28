@@ -46,11 +46,20 @@ export function createSupabasePhotos(
           for (const prev of moved) {
             await supabase.storage.from(bucket).move(attachedPath(prev), stagingPath(prev));
           }
-          return false;
+          // 4xx는 없는 번호이거나 이미 쓴 번호, 그 밖은 저장소 연결 문제(503)
+          const status = 'status' in error ? Number(error.status) : 0;
+          if (status >= 400 && status < 500) return false;
+          throw new StorageError(error.message);
         }
         moved.push(id);
       }
       return true;
+    },
+
+    async release(photoIds) {
+      for (const id of photoIds) {
+        await supabase.storage.from(bucket).move(attachedPath(id), stagingPath(id));
+      }
     },
 
     async createSignedUrls(photoIds) {

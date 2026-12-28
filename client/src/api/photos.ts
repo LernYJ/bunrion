@@ -10,6 +10,7 @@ export async function uploadPhoto(jpegBlob: Blob): Promise<UploadPhotoResponse> 
     method: 'POST',
     headers: { 'Content-Type': 'image/jpeg' },
     body: jpegBlob,
+    signal: AbortSignal.timeout(30_000), // 30초 안에 답이 없으면 실패로 본다 → 제출 버튼이 계속 잠겨 있지 않게
   });
 
   if (!res.ok) {

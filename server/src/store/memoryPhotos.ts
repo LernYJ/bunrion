@@ -57,6 +57,13 @@ export const memoryPhotos: PhotoStore = {
     return true;
   },
 
+  async release(photoIds) {
+    for (const id of photoIds) {
+      const entry = photos.get(id);
+      if (entry) entry.claimed = false;
+    }
+  },
+
   async createSignedUrls(photoIds) {
     const expiresAt = Date.now() + SIGNED_URL_TTL_MS;
     return photoIds

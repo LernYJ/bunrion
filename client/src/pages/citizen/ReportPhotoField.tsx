@@ -32,11 +32,13 @@ type PhotoItem = {
 
 type ReportPhotoFieldProps = {
   onUploadedPhotoIdsChange?: (photoIds: string[]) => void;
+  onUploadingChange?: (uploading: boolean) => void;
   disabled?: boolean;
 };
 
 export function ReportPhotoField({
   onUploadedPhotoIdsChange,
+  onUploadingChange,
   disabled = false,
 }: ReportPhotoFieldProps = {}) {
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
@@ -63,6 +65,10 @@ export function ReportPhotoField({
       .map((p) => p.photoId);
     onUploadedPhotoIdsChange(uploadedIds);
   }, [photos, onUploadedPhotoIdsChange]);
+
+  useEffect(() => {
+    onUploadingChange?.(photos.some((p) => p.status === 'uploading'));
+  }, [photos, onUploadingChange]);
 
   const runUpload = useCallback(async (itemId: number, file: File) => {
     setPhotos((prev) =>

@@ -163,7 +163,8 @@ export function AdminReportDetailPage() {
         return;
       }
 
-      setReport(updated);
+      // 상태 변경 응답에는 photoUrls가 없다 → 기존 값에 합쳐야 사진이 사라지지 않는다
+      setReport((prev) => (prev ? { ...prev, ...updated } : updated));
       setFeedbackMessage(`신고 #${updated.id}의 처리 상태를 '${updated.status}'(으)로 반영했습니다.`);
       setSnackbarOpen(true);
     } catch (error) {

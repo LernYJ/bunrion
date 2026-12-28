@@ -4,6 +4,8 @@ import { createSupabasePhotos } from './supabasePhotos';
 export type PhotoStore = {
   save(buffer: Buffer): Promise<string>;
   claim(photoIds: string[]): Promise<boolean>;
+  /** 제보 저장이 실패했을 때 연결을 되돌린다 → 같은 사진으로 다시 제출할 수 있다 */
+  release(photoIds: string[]): Promise<void>;
   createSignedUrls(photoIds: string[]): Promise<string[]>;
 };
 

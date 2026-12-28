@@ -92,15 +92,20 @@ reportsRouter.post('/', async (req, res) => {
   }
 
   const viewToken = createViewToken();
-  const report = await reportStore.create({
-    ...rest,
-    ...(hasLocation ? { lat, lng } : {}),
-    ...(normalizedPhotoIds ? { photoIds: normalizedPhotoIds } : {}),
-    viewTokenHash: hashViewToken(viewToken),
-  });
+  const report = await reportStore
+    .create({
+      ...rest,
+      ...(hasLocation ? { lat, lng } : {}),
+      ...(normalizedPhotoIds ? { photoIds: normalizedPhotoIds } : {}),
+      viewTokenHash: hashViewToken(viewToken),
+    })
+    .catch(async (err: unknown) => {
+      if (normalizedPhotoIds) await photoStore.release(normalizedPhotoIds);
+      throw err;
+    });
 
   const photoUrls = report.photoIds?.length
-    ? await photoStore.createSignedUrls(report.photoIds)
+    ? await photoStore.createSignedUrls(report.photoIds).catch(() => undefined) // 제보는 이미 저장됐으니 실패로 답하지 않는다
     : undefined;
   const body: CreateReportResponse = { ...toFullReport(report, photoUrls), viewToken };
   res.status(201).json(body);

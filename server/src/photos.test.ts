@@ -1,11 +1,12 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_PHOTO_BYTES } from '../../shared/types';
 import app from './app';
 import { setAdminAuth } from './auth/adminAuth';
 import { DEMO_EMAIL, DEMO_PASSWORD, demoAuth } from './auth/demoAuth';
 import { resetPhotos } from './store/memoryPhotos';
-import { resetReports } from './store/memoryReports';
+import { memoryReports, resetReports } from './store/memoryReports';
+import { StorageError } from './store/types';
 
 // 최소 유효 JPEG 헤더(FF D8 FF E0) + 종료 마커(FF D9)
 const MINIMAL_JPEG = Buffer.from([
@@ -149,5 +150,20 @@ describe('POST /api/photos 및 제보 사진 연동', () => {
       .send({ ...validReport, photoIds: [upload.body.photoId] });
     expect(reused.status).toBe(400);
     expect(reused.body.error).toBeTypeOf('string');
+  });
+
+  it('6) 제보 저장이 실패하면 같은 사진으로 다시 제출할 수 있다', async () => {
+    const upload = await request(app)
+      .post('/api/photos')
+      .set('Content-Type', 'image/jpeg')
+      .send(MINIMAL_JPEG);
+    const body = { ...validReport, photoIds: [upload.body.photoId] };
+
+    vi.spyOn(memoryReports, 'create').mockRejectedValueOnce(new StorageError('DB 끊김'));
+    const failed = await request(app).post('/api/reports').send(body);
+    expect(failed.status).toBe(503);
+
+    const retried = await request(app).post('/api/reports').send(body);
+    expect(retried.status).toBe(201);
   });
 });
