@@ -20,7 +20,7 @@ import { REPORT_TYPES, type Report, type ReportType } from '../../../../shared/t
 import { createReport } from '../../api/reports';
 import { errorMessage } from './apiHelpers';
 import { ReportLocationField, type LocationUpdate } from './ReportLocationField';
-import { ReportPhotoField } from './ReportPhotoField'; // [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제
+import { ReportPhotoField } from './ReportPhotoField';
 import { saveReport } from './reportArchive';
 
 export function ReportPage() {
@@ -36,6 +36,7 @@ export function ReportPage() {
   const [address, setAddress] = useState('');
   // GPS·지도 핀으로 실제로 얻은 좌표만 담는다. 못 얻었으면 undefined → lat, lng를 보내지 않는다 (shared/API.md 3번).
   const [coords, setCoords] = useState<{ lat: number; lng: number } | undefined>(undefined);
+  const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [touched, setTouched] = useState({ content: false, address: false });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +71,7 @@ export function ReportPage() {
         content: content.trim(),
         address: address.trim(),
         ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+        ...(photoIds.length > 0 ? { photoIds } : {}),
       });
       saveReport(response); // 내 제보 목록에 보이도록 번호와 viewToken을 이 브라우저에 저장한다
       setCreated(response);
@@ -85,6 +87,7 @@ export function ReportPage() {
     setContent('');
     setAddress('');
     setCoords(undefined);
+    setPhotoIds([]);
     setTouched({ content: false, address: false });
     setError(null);
     setCreated(null);
@@ -187,7 +190,7 @@ export function ReportPage() {
               helperText={touched.address && addressEmpty ? '주소를 입력해 주세요.' : ' '}
             />
 
-            <ReportPhotoField /> {/* [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제 */}
+            <ReportPhotoField onUploadedPhotoIdsChange={setPhotoIds} disabled={submitting} />
 
             {error && <Alert severity="error">{error}</Alert>}
 

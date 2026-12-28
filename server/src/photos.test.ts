@@ -2,6 +2,8 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MAX_PHOTO_BYTES } from '../../shared/types';
 import app from './app';
+import { setAdminAuth } from './auth/adminAuth';
+import { DEMO_EMAIL, DEMO_PASSWORD, demoAuth } from './auth/demoAuth';
 import { resetPhotos } from './store/memoryPhotos';
 import { resetReports } from './store/memoryReports';
 
@@ -16,9 +18,13 @@ const validReport = {
   address: '대전 서구 둔산동 100',
 };
 
-beforeEach(() => {
+let adminBearer = '';
+
+beforeEach(async () => {
   resetReports();
   resetPhotos();
+  setAdminAuth(demoAuth);
+  adminBearer = `Bearer ${await demoAuth.login(DEMO_EMAIL, DEMO_PASSWORD)}`;
 });
 
 describe('POST /api/photos 및 제보 사진 연동', () => {
@@ -58,8 +64,8 @@ describe('POST /api/photos 및 제보 사진 연동', () => {
     expect(publicDetail.body.photoCount).toBe(1);
     expect(publicDetail.body).not.toHaveProperty('photoUrls');
 
-    // 목록에는 photoCount만 넣고 photoUrls는 넣지 않는다
-    const list = await request(app).get('/api/reports');
+    // 목록에는 photoCount만 넣고 photoUrls는 넣지 않는다 (담당자 토큰 필요)
+    const list = await request(app).get('/api/reports').set('Authorization', adminBearer);
     expect(list.status).toBe(200);
     expect(list.body[0].photoCount).toBe(1);
     expect(list.body[0]).not.toHaveProperty('photoUrls');
