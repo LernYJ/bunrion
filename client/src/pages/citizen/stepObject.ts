@@ -5,7 +5,7 @@
 import type { DisposalStep, StepIcon } from '../../../../shared/types';
 
 /** 품목 그림(client/public/objects/번호.png)이 있는 마지막 번호. 품목과 그림을 추가하면 이 숫자도 올린다 */
-const LAST_PICTURE_ID = 50;
+const LAST_PICTURE_ID = 55;
 
 /** 동작 그림을 그대로 써도 되는 품목 번호. 여기 없는 이름(call, bag, wrap)은 어느 품목에나 어울린다 */
 const PICTURE_FITS: Partial<Record<StepIcon, number[]>> = {

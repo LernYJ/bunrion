@@ -821,5 +821,86 @@
     ],
     "sourceName": "대전 동구청 대형폐기물 안내",
     "sourceUrl": "https://www.donggu.go.kr/dg/kor/contents/397"
+  },
+  {
+    "id": 51,
+    "name": "마네킹",
+    "category": "대형폐기물",
+    "howTo": "구청에 대형폐기물로 신고하고 수수료를 낸 뒤 배출해 주세요. 전신인지, 상반신이나 하반신만인지에 따라 수수료가 달라요",
+    "caution": "중구와 동구는 대형폐기물 수수료표에 있는 품목이에요. 다른 구는 거주하는 구청에 확인해 주세요",
+    "isCommonMistake": false,
+    "where": "구청에 신고하고 대형폐기물로 버려요",
+    "steps": [
+      { "icon": "call", "text": "구청에 대형폐기물로 신고해요" },
+      { "icon": "call", "text": "수수료를 결제해요" },
+      { "icon": "sticker", "text": "신고 스티커를 붙여요" },
+      { "icon": "bin", "text": "지정된 장소에 내놓아요" }
+    ],
+    "sourceName": "대전 중구청 대형폐기물 안내",
+    "sourceUrl": "https://www.djjunggu.go.kr/kr/sub02_02_07.do"
+  },
+  {
+    "id": 52,
+    "name": "프라이팬·냄비·주전자",
+    "category": "금속",
+    "howTo": "이물질을 닦아 낸 뒤 투명 비닐봉투에 담아 고철류로 배출해 주세요. 손잡이처럼 다른 재질은 뗄 수 있으면 떼어 주세요",
+    "caution": "유리 뚜껑은 유리병으로 재활용되지 않으니 따로 빼 주세요",
+    "isCommonMistake": false,
+    "where": "투명 봉투에 담아 고철류로 배출해요",
+    "steps": [
+      { "icon": "remove", "text": "유리 뚜껑은 따로 빼요" },
+      { "icon": "bag", "text": "투명 비닐봉투에 담아요" },
+      { "icon": "bin", "text": "고철류로 배출해요" }
+    ],
+    "sourceName": "대전 중구청 재활용품 배출 안내",
+    "sourceUrl": "https://www.djjunggu.go.kr/kr/sub06_05_09_05.do"
+  },
+  {
+    "id": 53,
+    "name": "주사기·주사바늘(가정에서 쓴 인슐린 주사기 등)",
+    "category": "일반쓰레기",
+    "howTo": "바늘에 찔리지 않게 단단한 통에 넣고 뚜껑을 막은 뒤 종량제봉투에 담아 배출해 주세요. 위고비·마운자로처럼 약이 들어 있는 펜형 주사제는 폐의약품 수거함에 넣어 주세요",
+    "caution": "바늘을 봉투에 그대로 넣지 말아 주세요. 수거하는 분이 다칠 수 있어요. 전국 기준이라 대전은 구마다 다를 수 있으니 거주하는 구청에 확인해 주세요",
+    "isCommonMistake": false,
+    "where": "단단한 통에 막아 종량제봉투에, 펜형 주사제는 폐의약품 수거함에 버려요",
+    "steps": [
+      { "icon": "tape", "text": "단단한 통에 넣고 막아요" },
+      { "icon": "bag", "text": "통째로 종량제봉투에 담아요" },
+      { "icon": "bin", "text": "펜형 주사제는 폐의약품 수거함에 넣어요" }
+    ],
+    "sourceName": "기후에너지환경부 안내(전국 기준, 국민일보 보도)",
+    "sourceUrl": "https://www.kmib.co.kr/article/view.asp?arcid=0030164210&code=61121211&sid1=soc"
+  },
+  {
+    "id": 54,
+    "name": "마스크·붕대·기저귀·물티슈 등 위생용품",
+    "category": "일반쓰레기",
+    "howTo": "재활용되지 않으니 종량제봉투에 담아 배출해 주세요. 가정에서 쓴 붕대와 거즈도 같은 방법으로 버려요",
+    "caution": "물티슈와 사용한 화장지는 종이류로 재활용되지 않아요. 병원에서 나온 의료폐기물은 병원이 따로 처리해요",
+    "isCommonMistake": false,
+    "where": "재활용되지 않아 종량제봉투에 버려요",
+    "steps": [
+      { "icon": "remove", "text": "재활용품과 따로 골라요" },
+      { "icon": "bag", "text": "종량제봉투에 담아요" },
+      { "icon": "bag", "text": "봉투 입구를 묶어 배출해요" }
+    ],
+    "sourceName": "대전 동구청 가정쓰레기 배출 안내",
+    "sourceUrl": "https://www.donggu.go.kr/dg/kor/contents/168"
+  },
+  {
+    "id": 55,
+    "name": "도마(나무·플라스틱)",
+    "category": "일반쓰레기",
+    "howTo": "나무 도마는 재활용되지 않으니 종량제봉투에 담아 배출해 주세요. 플라스틱 도마는 거주하는 구청에 확인해 주세요",
+    "caution": "봉투에 들어가지 않는 큰 도마는 대형폐기물인지 구청에 확인해 주세요",
+    "isCommonMistake": false,
+    "where": "나무 도마는 종량제봉투에, 플라스틱 도마는 구청에 확인해요",
+    "steps": [
+      { "icon": "remove", "text": "어떤 재질인지 확인해요" },
+      { "icon": "bag", "text": "나무 도마는 종량제봉투에 담아요" },
+      { "icon": "call", "text": "플라스틱 도마는 구청에 확인해요" }
+    ],
+    "sourceName": "대전 서구청 재활용품 배출 안내",
+    "sourceUrl": "https://www.seogu.go.kr/kor/sub06_11_02_01.do"
   }
 ]
