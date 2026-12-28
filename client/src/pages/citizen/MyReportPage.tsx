@@ -203,8 +203,8 @@ function ReportStatusCard({ report }: { report: Report }) {
           </Stack>
 
           {report.isInvalid ? (
-            <Alert severity="info">
-              잘못된 신고로 처리됐어요. 내용이 맞다면 위치와 상황을 더 자세히 적어 다시 제보해 주세요.
+            <Alert severity="warning">
+              위치나 내용을 확인하기 어려워 반려됐어요. 실제 문제가 있다면 조금 더 자세히 적어 다시 제보해 주세요.
             </Alert>
           ) : (
             <Stepper

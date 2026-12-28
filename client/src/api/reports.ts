@@ -38,7 +38,7 @@ export async function createReport(data: CreateReportBody): Promise<CreateReport
 export type GetReportsFilter = {
   status?: ReportStatus | '';
   type?: ReportType | '';
-  /** true면 잘못된 신고로 처리한 제보만. 비우면 그것을 뺀 목록 */
+  /** true면 반려한 제보만. 비우면 그것을 뺀 목록 */
   invalid?: boolean;
 };
 
@@ -128,7 +128,7 @@ export async function updateReportStatus(
   return (await res.json()) as Report;
 }
 
-/** 잘못된 신고로 처리하거나(true) 되돌린다(false). 담당자용. 없는 신고면 null. 401이면 저장된 토큰을 지우고 throw한다. */
+/** 제보를 반려하거나(true) 반려를 취소한다(false). 담당자용. 없는 신고면 null. 401이면 저장된 토큰을 지우고 throw한다. */
 export async function updateReportInvalid(id: number, isInvalid: boolean): Promise<Report | null> {
   const headers = adminHeaders();
   const body: UpdateReportInvalidBody = { isInvalid };
@@ -146,7 +146,7 @@ export async function updateReportInvalid(id: number, isInvalid: boolean): Promi
   }
   if (!res.ok) {
     throw new Error(
-      await extractApiErrorMessage(res, `잘못된 신고 처리에 실패했습니다. (HTTP ${res.status})`),
+      await extractApiErrorMessage(res, `반려 처리에 실패했습니다. (HTTP ${res.status})`),
     );
   }
 
