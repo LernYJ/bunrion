@@ -455,12 +455,12 @@ export function ReportLocationField({
         >
           <Typography
             variant="caption"
-            color="text.secondary"
-            sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
+            color={pinned ? 'primary.dark' : 'text.secondary'}
+            sx={{ fontWeight: 600 }}
           >
             {pinned
-              ? `핀 좌표: ${lat!.toFixed(5)}, ${lng!.toFixed(5)}`
-              : '핀 미지정 · 지도를 누르거나 핀을 옮기면 좌표가 함께 저장돼요'}
+              ? '위치 핀 지정됨 · 클릭·드래그로 미세 조정 가능'
+              : '핀 미지정 · 지도를 눌러 정확한 위치를 표시해 주세요'}
           </Typography>
           <Button
             component="a"
@@ -509,13 +509,6 @@ export function ReportLocationField({
           </Box>
         )}
 
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ display: 'block', px: 1.5, py: 0.75, bgcolor: 'background.paper' }}
-        >
-          지도를 클릭하거나 초록 핀을 드래그해 정확한 배출 위치를 미세 조정할 수 있어요.
-        </Typography>
       </Box>
 
       {/* 도로명 주소 검색 Dialog (팝업 차단 회피용 embed) */}

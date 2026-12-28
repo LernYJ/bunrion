@@ -13,12 +13,12 @@
 |---|---|---|---|---|
 | GET | `/api/items?q=검색어` | 200 `Item[]` | — | — |
 | GET | `/api/items/:id` | 200 `Item` | 400, 404 | — |
-| POST | `/api/reports` | 201 `CreateReportResponse` | 400 | 사진 |
-| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 401 | 사진 장수 |
-| GET | `/api/reports/:id` | 200 `Report` | 400, 404 | 사진 |
+| POST | `/api/reports` | 201 `CreateReportResponse` | 400 | — |
+| GET | `/api/reports?type=&status=` | 200 `Report[]` | 400, 401 | — |
+| GET | `/api/reports/:id` | 200 `Report` | 400, 404 | — |
 | PATCH | `/api/reports/:id` | 200 `Report` | 400, 401, 404 | — |
 | PATCH | `/api/reports/:id/invalid` | 200 `Report` | 400, 401, 404 | — |
-| POST | `/api/photos` | 🔜 201 `UploadPhotoResponse` | 400, 413 | 전부 |
+| POST | `/api/photos` | 201 `UploadPhotoResponse` | 400, 413 | — |
 | POST | `/api/admin/login` | 200 `AdminLoginResponse` | 400, 401, 429 | — |
 
 **🔜는 약속만 정했고 아직 동작하지 않는다는 뜻이다.** 지금 서버는 모르는 칸을 오류 없이 버린다. 예를 들어 `photoIds`를 보내도 201이 오지만 저장되지 않는다. 기능을 만드는 PR에서 그 줄의 🔜를 함께 지운다.
@@ -118,7 +118,7 @@ GET /api/items/1
 - `content`와 `address`는 빈 문자열 또는 공백만 있는 경우(`.trim().length === 0`) 모두 `400 ErrorResponse`로 차단한다.
 - 좌표(`lat`, `lng`)가 없으면 `address`에 동·로·길 이름과 번지가 있어야 한다 (예: `둔산동 123`, `둔산로 100`). 없으면 400. 규칙은 `shared/address.ts` 한 곳에 있고 화면과 서버가 함께 쓴다.
 
-**좌표와 사진 (모두 선택, 사진은 🔜)**
+**좌표와 사진 (모두 선택)**
 - `lat`은 -90~90, `lng`는 -180~180 사이의 숫자. 벗어나거나 숫자가 아니면 400
 - `lat`과 `lng` 중 하나만 오면 둘 다 저장하지 않는다 (제보 자체는 접수한다).
 - **실제로 얻은 좌표만 보낸다.** 위치를 못 얻었을 때 시청이나 구청 좌표를 대신 넣지 않는다. 주소를 직접 고치면 `lat`, `lng`를 지운다. 담당자가 엉뚱한 곳으로 가게 되기 때문이다.
@@ -164,7 +164,7 @@ Content-Type: application/json
 ## 4. 신고 목록 — `GET /api/reports?type=&status=`
 
 - 담당자만 볼 수 있다. `Authorization: Bearer <accessToken>`이 없거나 틀리면 401
-- 좌표가 있으면 `lat`, `lng`, 🔜 사진이 있으면 `photoCount`가 들어 있다. `photoUrls`는 없다.
+- 좌표가 있으면 `lat`, `lng`, 사진이 있으면 `photoCount`가 들어 있다. `photoUrls`는 없다.
 
 - `type`, `status`는 둘 다 선택. 미전달이거나 빈 문자열(`""`)이면 해당 조건은 필터에서 제외하고 `200`을 반환한다.
 - 둘 다 유효한 값으로 넣으면 두 조건을 모두 만족하는 것만 돌려준다.
@@ -202,7 +202,7 @@ GET /api/reports?type=무단투기&status=접수
 
 ## 5. 신고 상세 — `GET /api/reports/:id`
 
-`X-Report-Token`이 맞거나 담당자 토큰이 맞을 때만 `lat`, `lng`가 들어 있다. 🔜 `photoUrls`도 함께 준다 (위 '사진·좌표 공개 규칙').
+`X-Report-Token`이 맞거나 담당자 토큰이 맞을 때만 `lat`, `lng`, `photoUrls`가 들어 있다 (위 '사진·좌표 공개 규칙').
 
 **요청**
 ```
@@ -281,7 +281,7 @@ Content-Type: application/json
 
 ---
 
-## 7. 사진 올리기 — `POST /api/photos` 🔜
+## 7. 사진 올리기 — `POST /api/photos`
 
 사진을 먼저 한 장씩 올려 번호(`photoId`)를 받고, 그 번호를 신고 등록(3번)의 `photoIds`에 넣는다.
 

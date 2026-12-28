@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import {
@@ -19,6 +20,7 @@ import {
   Skeleton,
   Snackbar,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -527,17 +529,47 @@ export function AdminReportDetailPage() {
                 />
               </Stack>
 
+              <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center' }}>
+                <ScheduleOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                <Typography variant="body2" color="text.secondary" className="tabular-nums">
+                  접수: {formatReportDateKst(report.createdAt)}
+                </Typography>
+              </Stack>
+            </Stack>
+
+            <Box>
               <Stack
                 direction={{ xs: 'column', sm: 'row' }}
-                spacing={{ xs: 0.5, sm: 1.5 }}
+                spacing={0.5}
                 useFlexGap
-                sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, flexWrap: 'wrap' }}
+                sx={{
+                  justifyContent: 'space-between',
+                  alignItems: { xs: 'flex-start', sm: 'center' },
+                  mb: 1,
+                }}
               >
-                <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center' }}>
-                  <ScheduleOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                  <Typography variant="body2" color="text.secondary" className="tabular-nums">
-                    {formatReportDateKst(report.createdAt)}
+                <Stack direction="row" spacing={0.5} useFlexGap sx={{ alignItems: 'center' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                    처리 상태 변경
                   </Typography>
+                  <Tooltip
+                    title="다음 단계는 즉시 반영 · 이전 단계는 확인 후 변경"
+                    arrow
+                    placement="top"
+                    enterTouchDelay={0}
+                  >
+                    <InfoOutlinedIcon
+                      aria-label="처리 상태 변경 안내"
+                      tabIndex={0}
+                      sx={{
+                        fontSize: 15,
+                        color: 'text.secondary',
+                        cursor: 'help',
+                        outline: 'none',
+                        '&:hover, &:focus-visible': { color: 'text.primary' },
+                      }}
+                    />
+                  </Tooltip>
                 </Stack>
                 {report.updatedAt && (
                   <Typography
@@ -550,18 +582,13 @@ export function AdminReportDetailPage() {
                       bgcolor: '#F1F5F9',
                       color: '#334155',
                       fontWeight: 600,
+                      flexShrink: 0,
                     }}
                   >
                     최근 상태 반영: {formatReportDateKst(report.updatedAt)}
                   </Typography>
                 )}
               </Stack>
-            </Stack>
-
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', mb: 1 }}>
-                처리 상태 변경 (다음 단계는 즉시 반영 · 이전 단계는 확인 후 변경)
-              </Typography>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} useFlexGap>
                 {REPORT_STATUSES.map((status, idx) => {
                   const isCurrent = report.status === status;

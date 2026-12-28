@@ -366,7 +366,7 @@ export function AdminReportsPage() {
             </Typography>
           </Stack>
           <Typography variant="body2" color="text.secondary">
-            상단 상태 카드를 눌러 빠르게 필터링하고, 행을 클릭해 처리 상태를 변경하세요.
+            접수된 제보를 확인하고 처리 상태를 관리합니다.
           </Typography>
         </Box>
 

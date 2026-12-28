@@ -46,11 +46,14 @@ serveClient(app, path.resolve(process.cwd(), 'public'));
 // 에러 처리 미들웨어 (반드시 모든 라우터 뒤, 인자 4개)
 // 깨진 JSON 요청은 express.json()이 에러를 내는데, 그대로 두면 HTML 에러 페이지가 나간다
 // → 약속대로 { error } JSON으로 바꿔서 응답한다
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
   const errType = typeof err === 'object' && err !== null && 'type' in err ? err.type : undefined;
   const errStatus = typeof err === 'object' && err !== null && 'status' in err ? err.status : undefined;
   if (errType === 'entity.too.large' || errStatus === 413) {
-    res.status(413).json({ error: '사진은 3MB 이하만 올릴 수 있습니다.' });
+    const isPhotoUpload = req.originalUrl.startsWith('/api/photos');
+    res.status(413).json({
+      error: isPhotoUpload ? '사진은 3MB 이하만 올릴 수 있습니다.' : '요청 크기가 너무 큽니다.',
+    });
     return;
   }
   if (errType === 'entity.parse.failed') {
