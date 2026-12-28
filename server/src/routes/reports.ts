@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { ADDRESS_NOT_SPECIFIC, isSpecificAddress } from '../../../shared/address';
 import {
   MAX_REPORT_PHOTOS,
   REPORT_STATUSES,
@@ -81,6 +82,11 @@ reportsRouter.post('/', async (req, res) => {
 
   const { lat, lng, photoIds, ...rest } = parsed.data;
   const hasLocation = lat !== undefined && lng !== undefined; // 하나만 오면 둘 다 버린다
+  // 사진을 연결하기 전에 확인한다 → 거절해도 사진은 그대로 다시 쓸 수 있다
+  if (!hasLocation && !isSpecificAddress(rest.address)) {
+    sendError(res, 400, ADDRESS_NOT_SPECIFIC);
+    return;
+  }
   const normalizedPhotoIds = photoIds?.length ? photoIds : undefined;
 
   if (normalizedPhotoIds) {
