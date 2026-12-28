@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  MAX_REPORT_PHOTOS,
   REPORT_STATUSES,
   REPORT_TYPES,
   type CreateReportResponse,
@@ -9,6 +10,7 @@ import {
   type ReportType,
 } from '../../../shared/types';
 import { isAdminRequest, requireAdmin } from '../auth/adminAccess';
+import { photoStore } from '../store/photos';
 import { reportStore } from '../store/reports';
 import { parseId } from '../utils/parseId';
 import {
@@ -50,6 +52,12 @@ const createReportSchema = z.object({
     .min(1, { error: '주소를 입력해 주세요.' }),
   lat: coordinate(90),
   lng: coordinate(180),
+  photoIds: z
+    .array(z.string({ error: '유효하지 않은 사진 번호입니다.' }).trim().min(1, { error: '유효하지 않은 사진 번호입니다.' }), {
+      error: '사진 목록 형식이 올바르지 않습니다.',
+    })
+    .max(MAX_REPORT_PHOTOS, { error: `사진은 최대 ${MAX_REPORT_PHOTOS}장까지 첨부할 수 있습니다.` })
+    .optional(),
 });
 
 const updateStatusSchema = z.object({
@@ -71,16 +79,35 @@ reportsRouter.post('/', async (req, res) => {
     return;
   }
 
-  const { lat, lng, ...rest } = parsed.data;
+  const { lat, lng, photoIds, ...rest } = parsed.data;
   const hasLocation = lat !== undefined && lng !== undefined; // 하나만 오면 둘 다 버린다
-  const viewToken = createViewToken();
-  const report = await reportStore.create({
-    ...rest,
-    ...(hasLocation ? { lat, lng } : {}),
-    viewTokenHash: hashViewToken(viewToken),
-  });
+  const normalizedPhotoIds = photoIds?.length ? photoIds : undefined;
 
-  const body: CreateReportResponse = { ...toFullReport(report), viewToken };
+  if (normalizedPhotoIds) {
+    const claimed = await photoStore.claim(normalizedPhotoIds);
+    if (!claimed) {
+      sendError(res, 400, '유효하지 않거나 이미 사용된 사진 번호입니다.');
+      return;
+    }
+  }
+
+  const viewToken = createViewToken();
+  const report = await reportStore
+    .create({
+      ...rest,
+      ...(hasLocation ? { lat, lng } : {}),
+      ...(normalizedPhotoIds ? { photoIds: normalizedPhotoIds } : {}),
+      viewTokenHash: hashViewToken(viewToken),
+    })
+    .catch(async (err: unknown) => {
+      if (normalizedPhotoIds) await photoStore.release(normalizedPhotoIds);
+      throw err;
+    });
+
+  const photoUrls = report.photoIds?.length
+    ? await photoStore.createSignedUrls(report.photoIds).catch(() => undefined) // 제보는 이미 저장됐으니 실패로 답하지 않는다
+    : undefined;
+  const body: CreateReportResponse = { ...toFullReport(report, photoUrls), viewToken };
   res.status(201).json(body);
 });
 
@@ -102,7 +129,7 @@ reportsRouter.get('/', requireAdmin, async (req, res) => {
     type: type ? (type as ReportType) : undefined,
     status: status ? (status as ReportStatus) : undefined,
   });
-  res.json(reports.map(res.locals.isAdmin ? toFullReport : toPublicReport));
+  res.json(reports.map((report) => (res.locals.isAdmin ? toFullReport(report) : toPublicReport(report))));
 });
 
 // GET /api/reports/:id → Report (형식 오류 400, 없으면 404)
@@ -115,7 +142,15 @@ reportsRouter.get('/:id', async (req, res) => {
   if (!report) return sendError(res, 404, NOT_FOUND);
 
   const canSeeAll = isReportOwner(report, req.get('X-Report-Token')) || (await isAdminRequest(req));
-  res.json(canSeeAll ? toFullReport(report) : toPublicReport(report));
+  if (!canSeeAll) {
+    res.json(toPublicReport(report));
+    return;
+  }
+
+  const photoUrls = report.photoIds?.length
+    ? await photoStore.createSignedUrls(report.photoIds)
+    : undefined;
+  res.json(toFullReport(report, photoUrls));
 });
 
 // PATCH /api/reports/:id (body: { status }) → 바뀐 Report

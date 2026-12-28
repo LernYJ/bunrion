@@ -5,7 +5,7 @@ import { StorageError, type ReportStore, type StoredReport } from './types';
 // 제보를 Supabase(PostgreSQL)의 reports 테이블에 저장한다. 테이블은 server/supabase/01_schema.sql로 만든다.
 
 const COLUMNS =
-  'id, type, content, address, status, createdAt, updatedAt, urgency, lat, lng, viewTokenHash';
+  'id, type, content, address, status, createdAt, updatedAt, urgency, lat, lng, photoIds, viewTokenHash';
 
 /** 테이블의 한 줄. DB는 빈 칸을 null로 준다 */
 type ReportRow = {
@@ -19,6 +19,7 @@ type ReportRow = {
   urgency: 1 | 2 | 3 | null;
   lat: number | null;
   lng: number | null;
+  photoIds: string[] | null;
   viewTokenHash: string | null;
 };
 
@@ -31,6 +32,7 @@ function toStoredReport(row: ReportRow): StoredReport {
     urgency: row.urgency ?? undefined,
     lat: row.lat ?? undefined,
     lng: row.lng ?? undefined,
+    photoIds: row.photoIds?.length ? row.photoIds : undefined,
   };
 }
 

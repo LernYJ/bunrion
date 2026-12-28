@@ -18,6 +18,7 @@ describe('Supabase 저장', () => {
     urgency: null,
     lat: null,
     lng: null,
+    photoIds: null,
     viewTokenHash: null,
   };
   let server: Server;

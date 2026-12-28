@@ -5,16 +5,24 @@ import type { ReportStore, StoredReport } from './types';
 let reports: StoredReport[] = [];
 let nextId = 1;
 
+function cloneReport(report: StoredReport): StoredReport {
+  return {
+    ...report,
+    ...(report.photoIds ? { photoIds: [...report.photoIds] } : {}),
+  };
+}
+
 export const memoryReports: ReportStore = {
   async create(data) {
     const report: StoredReport = {
       id: nextId++,
       ...data,
+      photoIds: data.photoIds?.length ? [...data.photoIds] : undefined,
       status: '접수', // 새 제보는 항상 '접수'로 시작
       createdAt: new Date().toISOString(),
     };
     reports.push(report);
-    return { ...report }; // 복사본을 준다 → 밖에서 고쳐도 저장된 값은 그대로다
+    return cloneReport(report); // 복사본을 준다 → 밖에서 고쳐도 저장된 값은 그대로다
   },
 
   async list({ type, status }) {
@@ -22,12 +30,12 @@ export const memoryReports: ReportStore = {
       .filter((r) => (type ? r.type === type : true))
       .filter((r) => (status ? r.status === status : true))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id) // 같은 시각이면 번호 큰 순
-      .map((r) => ({ ...r }));
+      .map(cloneReport);
   },
 
   async find(id) {
     const report = reports.find((r) => r.id === id);
-    return report && { ...report };
+    return report && cloneReport(report);
   },
 
   async updateStatus(id, status) {
@@ -35,7 +43,7 @@ export const memoryReports: ReportStore = {
     if (!report) return undefined;
     report.status = status;
     report.updatedAt = new Date().toISOString();
-    return { ...report };
+    return cloneReport(report);
   },
 };
 

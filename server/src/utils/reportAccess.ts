@@ -27,6 +27,7 @@ export function isReportOwner(report: StoredReport, token: string | undefined): 
  * 뺄 칸이 아니라 "넣을 칸"을 적는 이유: 나중에 저장소에 새 칸이 생겨도 실수로 새어 나가지 않는다.
  */
 export function toPublicReport(report: StoredReport): Report {
+  const photoCount = report.photoIds?.length;
   return {
     id: report.id,
     type: report.type,
@@ -37,10 +38,19 @@ export function toPublicReport(report: StoredReport): Report {
     // 값이 없으면(undefined) JSON으로 바뀔 때 칸 자체가 사라진다
     urgency: report.urgency,
     updatedAt: report.updatedAt,
+    photoCount: photoCount ? photoCount : undefined,
   };
 }
 
-/** 제보한 사람과 담당자에게는 좌표까지 준다. 열쇠(viewTokenHash)는 여기에도 넣지 않는다 */
-export function toFullReport(report: StoredReport): Report {
-  return { ...toPublicReport(report), lat: report.lat, lng: report.lng };
+/**
+ * 제보한 사람과 담당자에게는 좌표(목록·상세)와 사진 주소(상세만)를 준다.
+ * 열쇠(viewTokenHash)는 여기에도 넣지 않는다.
+ */
+export function toFullReport(report: StoredReport, photoUrls?: string[]): Report {
+  return {
+    ...toPublicReport(report),
+    lat: report.lat,
+    lng: report.lng,
+    photoUrls: photoUrls?.length ? photoUrls : undefined,
+  };
 }
