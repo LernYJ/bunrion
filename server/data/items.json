@@ -121,14 +121,16 @@
     "name": "깨진 유리·칼 등 날카로운 것",
     "category": "일반쓰레기",
     "howTo": "신문지로 잘 싸서 종량제봉투에 담아 배출해 주세요. 날카로운 부분이 봉투를 뚫고 나오지 않게 여러 겹으로 감싸 주세요. 수거하는 분이 다치지 않게 하기 위해서예요",
-    "caution": "유리병 수거함에 넣지 말아 주세요. 서구는 봉투 겉면에 '위험물'이라고 크게 써 주세요. 유성구는 특수규격봉투(마대)에 담아 배출해 주세요. 다른 구는 거주하는 구청에 확인해 주세요",
+    "caution": "유리병 수거함에 넣지 말아 주세요. 서구는 봉투 겉면에 '위험물'이라고 크게 써 주세요. 유성구는 특수규격봉투(마대)에 담고, 봉투 위쪽에 적힌 수거업체에 신고해 주세요. 다른 구는 거주하는 구청에 확인해 주세요",
     "isCommonMistake": true,
     "where": "신문지로 싸서 종량제봉투에, 유성구는 전용 마대에 버려요",
     "steps": [
       { "icon": "wrap", "text": "신문지로 여러 번 싸요" },
       { "icon": "bag", "text": "종량제봉투에 담고 '위험물'이라고 써요" },
       { "icon": "bag", "text": "유성구는 전용 마대에 담아요" }
-    ]
+    ],
+    "sourceName": "대전 서구청 재활용품 배출 안내",
+    "sourceUrl": "https://www.seogu.go.kr/kor/sub06_11_02_01.do"
   },
   {
     "id": 9,
@@ -260,7 +262,9 @@
       { "icon": "empty", "text": "양파 껍질을 털어요" },
       { "icon": "bin", "text": "양파망은 비닐류로 배출해요" },
       { "icon": "bag", "text": "과일 포장재는 종량제봉투에 담아요" }
-    ]
+    ],
+    "sourceName": "대전시 공식 블로그",
+    "sourceUrl": "https://blog.naver.com/storydaejeon/223870686645"
   },
   {
     "id": 17,
@@ -324,7 +328,7 @@
       { "icon": "bin", "text": "폐형광등 수거함에 넣어요" },
       { "icon": "call", "text": "깨진 것은 구청에 확인해요" }
     ],
-    "sourceName": "대덕구청 생활폐기물 안내",
+    "sourceName": "대전 대덕구청 생활폐기물 안내",
     "sourceUrl": "https://www.daedeok.go.kr/dpt/goContents.do?link=/dpt/dpt06/DPT06050202&menuId=DPT06050202"
   },
   {
@@ -371,7 +375,9 @@
       { "icon": "remove", "text": "이물질을 걸러내요" },
       { "icon": "empty", "text": "통에 모아요" },
       { "icon": "bin", "text": "폐식용유 전용 수거함에 넣어요" }
-    ]
+    ],
+    "sourceName": "대전시청 재활용품 분리배출 안내",
+    "sourceUrl": "https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=1976"
   },
   {
     "id": 24,
@@ -385,7 +391,9 @@
       { "icon": "call", "text": "정비업소나 판매소에 물어봐요" },
       { "icon": "bin", "text": "타이어·윤활유를 맡겨요" },
       { "icon": "bin", "text": "납산배터리는 지자체 수거장소도 돼요" }
-    ]
+    ],
+    "sourceName": "대전시청 재활용품 분리배출 안내",
+    "sourceUrl": "https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=1976"
   },
   {
     "id": 25,
@@ -399,7 +407,9 @@
       { "icon": "remove", "text": "비닐·병뚜껑 등 이물질을 빼요" },
       { "icon": "dry", "text": "물기를 최대한 빼요" },
       { "icon": "bin", "text": "구청이 정한 방식으로 배출해요" }
-    ]
+    ],
+    "sourceName": "대전 서구청 음식물쓰레기 안내",
+    "sourceUrl": "https://www.seogu.go.kr/kor/sub06_11_01_02.do"
   },
   {
     "id": 26,
@@ -414,7 +424,7 @@
       { "icon": "dry", "text": "물기를 빼요" },
       { "icon": "bag", "text": "종량제봉투에 담아요" }
     ],
-    "sourceName": "서구청 음식물쓰레기 안내",
+    "sourceName": "대전 서구청 음식물쓰레기 안내",
     "sourceUrl": "https://www.seogu.go.kr/kor/sub06_11_01_02.do"
   },
   {
@@ -429,7 +439,9 @@
       { "icon": "remove", "text": "재활용품과 따로 골라요" },
       { "icon": "bag", "text": "종량제봉투에 담아요" },
       { "icon": "call", "text": "큰 것은 구청에 확인해요" }
-    ]
+    ],
+    "sourceName": "대전 서구청 재활용품 배출 안내",
+    "sourceUrl": "https://www.seogu.go.kr/kor/sub06_11_02_01.do"
   },
   {
     "id": 28,
@@ -459,7 +471,9 @@
       { "icon": "empty", "text": "물 아이스팩은 물을 빼요" },
       { "icon": "bin", "text": "빈 봉지는 비닐류로 배출해요" },
       { "icon": "bag", "text": "젤 아이스팩은 그대로 종량제봉투에 담아요" }
-    ]
+    ],
+    "sourceName": "대전시 공식 블로그",
+    "sourceUrl": "https://blog.naver.com/storydaejeon/223870686645"
   },
   {
     "id": 30,
@@ -475,7 +489,7 @@
       { "icon": "bin", "text": "음식물쓰레기로 배출해요" },
       { "icon": "bag", "text": "질긴 껍질은 종량제봉투에 담아요" }
     ],
-    "sourceName": "서구청 음식물쓰레기 안내",
+    "sourceName": "대전 서구청 음식물쓰레기 안내",
     "sourceUrl": "https://www.seogu.go.kr/kor/sub06_11_01_02.do"
   },
   {
@@ -492,7 +506,7 @@
       { "icon": "sticker", "text": "용기에 납부필증을 붙여요" },
       { "icon": "bin", "text": "RFID 종량기가 있으면 바로 넣어요" }
     ],
-    "sourceName": "서구청 음식물쓰레기 안내",
+    "sourceName": "대전 서구청 음식물쓰레기 안내",
     "sourceUrl": "https://www.seogu.go.kr/kor/sub06_11_01_02.do"
   },
   {
@@ -508,7 +522,7 @@
       { "icon": "dry", "text": "물기를 빼요" },
       { "icon": "bag", "text": "종량제봉투에 담아요" }
     ],
-    "sourceName": "서구청 음식물쓰레기 안내",
+    "sourceName": "대전 서구청 음식물쓰레기 안내",
     "sourceUrl": "https://www.seogu.go.kr/kor/sub06_11_01_02.do"
   },
   {
@@ -523,7 +537,9 @@
       { "icon": "remove", "text": "딱딱한 씨를 골라내요" },
       { "icon": "dry", "text": "물기를 빼요" },
       { "icon": "bag", "text": "종량제봉투에 담아요" }
-    ]
+    ],
+    "sourceName": "정책브리핑 음식물쓰레기 안내(전국 기준)",
+    "sourceUrl": "https://www.korea.kr/news/policyNewsView.do?newsId=148882530"
   },
   {
     "id": 34,
@@ -538,7 +554,7 @@
       { "icon": "bag", "text": "종량제봉투에 담아요" },
       { "icon": "call", "text": "다른 기준이 있는지 구청에 확인해요" }
     ],
-    "sourceName": "대덕구청 생활폐기물 안내",
+    "sourceName": "대전 대덕구청 생활폐기물 안내",
     "sourceUrl": "https://www.daedeok.go.kr/dpt/goContents.do?link=/dpt/dpt06/DPT06050202&menuId=DPT06050202"
   },
   {
@@ -554,7 +570,9 @@
       { "icon": "rinse", "text": "깨끗이 헹궈요" },
       { "icon": "bin", "text": "씻기면 재질별로 분리배출해요" },
       { "icon": "bag", "text": "안 씻기면 종량제봉투에 담아요" }
-    ]
+    ],
+    "sourceName": "대전 서구청 재활용품 배출 안내",
+    "sourceUrl": "https://www.seogu.go.kr/kor/sub06_11_02_01.do"
   },
   {
     "id": 36,
@@ -568,7 +586,9 @@
       { "icon": "remove", "text": "재활용품과 따로 골라요" },
       { "icon": "bag", "text": "칫솔·고무장갑은 종량제봉투에 담아요" },
       { "icon": "call", "text": "우산은 구청에 확인해요" }
-    ]
+    ],
+    "sourceName": "대전시청 재활용품 분리배출 안내",
+    "sourceUrl": "https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=1976"
   },
   {
     "id": 37,
@@ -583,7 +603,9 @@
       { "icon": "remove", "text": "펌프의 철제 스프링을 빼요" },
       { "icon": "bin", "text": "본체·뚜껑은 플라스틱류로 배출해요" },
       { "icon": "bag", "text": "분리 안 되는 튜브는 종량제봉투에 담아요" }
-    ]
+    ],
+    "sourceName": "대전시청 재활용품 분리배출 안내",
+    "sourceUrl": "https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=1976"
   },
   {
     "id": 38,
@@ -606,7 +628,7 @@
     "name": "페인트·락카·접착제 등 유해 생활화학용기",
     "category": "생활계 유해폐기물",
     "howTo": "내용물이 남은 페인트통·락카캔은 특수규격마대 등 구청이 정한 방법으로 배출해 주세요. 다 비운 스프레이 용기는 캔류로 배출해 주세요",
-    "caution": "내용물이 남은 통은 캔류에 섞지 말아 주세요. 접착제와 남은 페인트는 거주하는 구청에 확인해 주세요",
+    "caution": "내용물이 남은 통은 캔류에 섞지 말아 주세요. 서구는 페인트통을 재활용품으로 받지 않아요. 접착제와 남은 페인트는 거주하는 구청에 확인해 주세요",
     "isCommonMistake": false,
     "where": "남은 것은 구청에 확인하고, 빈 스프레이만 캔류로 버려요",
     "steps": [
@@ -614,7 +636,9 @@
       { "icon": "bag", "text": "구청이 정한 마대에 담아요" },
       { "icon": "empty", "text": "스프레이는 끝까지 비워요" },
       { "icon": "bin", "text": "빈 스프레이는 캔류로 배출해요" }
-    ]
+    ],
+    "sourceName": "대전시청 재활용품 분리배출 안내",
+    "sourceUrl": "https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=1976"
   },
   {
     "id": 40,
@@ -655,14 +679,16 @@
     "name": "타일·벽돌·콘크리트·변기 등 소량 집수리 폐기물(5톤 미만)",
     "category": "공사장 생활폐기물",
     "howTo": "사기·도자기류 등은 특수규격마대나 대형폐기물 등 구청 조례에 따라 배출해 주세요",
-    "caution": "서구·유성구는 5톤 미만 건설폐기물을 PP마대(특수규격마대)를 사서 담아 배출해 주세요. 중구는 변기·세면대를 대형폐기물로 신고해 주세요",
+    "caution": "서구는 5톤 미만이면 PP마대를 사서 담아 배출해 주세요. 유성구는 특수규격봉투(마대)에 담고, 봉투 위쪽에 적힌 수거업체에 신고해 주세요. 중구는 변기·세면대를 대형폐기물로 신고해 주세요",
     "isCommonMistake": false,
     "where": "전용 마대나 대형폐기물로, 구청에 확인하고 버려요",
     "steps": [
       { "icon": "call", "text": "거주 구청에 방법을 확인해요" },
       { "icon": "bag", "text": "서구·유성구는 PP마대에 담아요" },
       { "icon": "call", "text": "중구 변기·세면대는 대형폐기물로 신고해요" }
-    ]
+    ],
+    "sourceName": "대전 유성구청 배출 안내",
+    "sourceUrl": "https://www.yuseong.go.kr/kor/sub07_11_03_09.do"
   },
   {
     "id": 43,
@@ -677,7 +703,7 @@
       { "icon": "bag", "text": "투명 비닐봉투에 담아요" },
       { "icon": "call", "text": "배출 시간은 구청에 확인해요" }
     ],
-    "sourceName": "대덕구청 생활폐기물 안내",
+    "sourceName": "대전 대덕구청 생활폐기물 안내",
     "sourceUrl": "https://www.daedeok.go.kr/dpt/goContents.do?link=/dpt/dpt06/DPT06050202&menuId=DPT06050202"
   },
   {
@@ -758,7 +784,9 @@
       { "icon": "remove", "text": "캔류와 따로 골라요" },
       { "icon": "flatten", "text": "작게 뭉쳐요" },
       { "icon": "bag", "text": "종량제봉투에 담아요" }
-    ]
+    ],
+    "sourceName": "대전시청 재활용품 분리배출 안내",
+    "sourceUrl": "https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=1976"
   },
   {
     "id": 49,
@@ -773,7 +801,9 @@
       { "icon": "remove", "text": "폐비닐의 흙·자갈을 털어요" },
       { "icon": "tie", "text": "폐비닐을 묶어요" },
       { "icon": "bin", "text": "마을 공동집하장에 모아요" }
-    ]
+    ],
+    "sourceName": "대전시청 재활용품 분리배출 안내",
+    "sourceUrl": "https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=1976"
   },
   {
     "id": 50,
