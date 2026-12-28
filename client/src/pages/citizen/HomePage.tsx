@@ -149,12 +149,25 @@ export function HomePage() {
         ) : !error && shown.length === 0 ? (
           <Card>
             <CardContent sx={{ p: { xs: 3, sm: 4 }, textAlign: 'center' }}>
-              <Typography color="text.secondary">
-                {/* 검색어 없이 분류만 골랐는데 0개면 그 분류에 품목이 정말 없는 것 */}
-                {wasteType && !q
-                  ? `'${wasteType}'에 해당하는 품목은 아직 준비 중이에요.`
-                  : '검색 결과가 없어요. 다른 이름으로 찾아보세요.'}
-              </Typography>
+              {/* 검색어 없이 분류만 골랐는데 0개면 그 분류에 품목이 정말 없는 것 */}
+              {wasteType && !q ? (
+                <Typography color="text.secondary">
+                  {`'${wasteType}'에 해당하는 품목은 아직 준비 중이에요.`}
+                </Typography>
+              ) : q ? (
+                <Stack spacing={0.75} sx={{ alignItems: 'center' }}>
+                  <Typography sx={{ fontWeight: 600 }}>
+                    {`'${q}'은(는) 아직 안내를 준비 중이에요.`}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    다른 이름(예: 페트, 유리, 캔)으로 다시 찾아보시거나, 앞으로 추가될 품목을 기대해 주세요.
+                  </Typography>
+                </Stack>
+              ) : (
+                <Typography color="text.secondary">
+                  등록된 품목이 아직 준비 중이에요.
+                </Typography>
+              )}
             </CardContent>
           </Card>
         ) : (
