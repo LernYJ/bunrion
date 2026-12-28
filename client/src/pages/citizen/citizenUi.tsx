@@ -26,7 +26,7 @@ export function StatusChip({ status, size = 'small' }: { status: ReportStatus; s
 /** 담당자가 잘못된 신고로 처리한 제보. 상태 칩 대신 보여 준다 */
 export function InvalidChip({ size = 'small' }: { size?: 'small' | 'medium' }) {
   return (
-    <Chip label="잘못된 신고" size={size} sx={{ bgcolor: '#F1F5F9', color: '#475569', fontWeight: 600 }} />
+    <Chip label="잘못된 신고" size={size} sx={{ bgcolor: '#FEF2F2', color: '#B91C1C', fontWeight: 600 }} />
   );
 }
 

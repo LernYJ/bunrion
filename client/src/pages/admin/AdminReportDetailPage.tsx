@@ -569,7 +569,7 @@ export function AdminReportDetailPage() {
                     <Button
                       key={status}
                       variant={isCurrent ? 'contained' : 'outlined'}
-                      disabled={updating}
+                      disabled={updating || report.isInvalid} // 잘못된 신고는 되돌린 뒤에 상태를 바꾼다
                       onClick={() => handleStatusClick(status)}
                       startIcon={isCurrent ? <CheckCircleOutlineIcon /> : undefined}
                       sx={{

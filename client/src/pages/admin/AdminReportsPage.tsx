@@ -9,6 +9,7 @@ import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
+import ReportOffOutlinedIcon from '@mui/icons-material/ReportOffOutlined';
 import RestartAltOutlinedIcon from '@mui/icons-material/RestartAltOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import ViewListOutlinedIcon from '@mui/icons-material/ViewListOutlined';
@@ -387,18 +388,19 @@ export function AdminReportsPage() {
       <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
         <Button
           size="small"
-          variant="text"
-          color="inherit"
+          variant="outlined"
+          color={showInvalid ? 'inherit' : 'error'}
+          startIcon={showInvalid ? undefined : <ReportOffOutlinedIcon fontSize="small" />}
           onClick={() => {
             setReports([]); // 다른 목록의 제보가 잠깐 섞여 보이지 않게 비운다
             updateParam('invalid', showInvalid ? '' : '1');
           }}
-          sx={{ color: 'text.secondary' }}
+          sx={{ bgcolor: 'background.paper', px: 1.5, ...(showInvalid && { borderColor: 'divider' }) }}
         >
           {showInvalid ? '← 전체 제보로 돌아가기' : '잘못된 신고 보기'}
         </Button>
         {showInvalid && (
-          <Typography variant="body2" sx={{ fontWeight: 600, color: '#B45309' }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, color: '#B91C1C' }}>
             잘못된 신고로 처리한 제보만 보고 있습니다.
           </Typography>
         )}
