@@ -29,7 +29,7 @@ import {
   detectDaejeonDistrict,
   ensureDaumPostcodeLoaded,
   ensureLeafletLoaded,
-  geocodeAddressKo,
+  locateAddressKo,
   reverseGeocodeKo,
 } from '../../utils/locationPlatform';
 
@@ -58,6 +58,10 @@ type DaumPostcodeData = {
   apartment?: string;
 };
 
+const ADDRESS_NEAR_TEXT =
+  '주소를 입력했어요. 이대로 제보해도 돼요. 지도를 근처로 옮겼으니, 정확한 곳을 누르면 핀도 함께 전달돼요.';
+const ADDRESS_ONLY_TEXT =
+  '주소를 입력했어요. 이대로 제보해도 돼요. 지도에서 정확한 곳을 누르면 핀도 함께 전달돼요.';
 const REVERSE_GEOCODE_FAIL_TEXT =
   '주소를 찾지 못해 좌표를 넣지 않았어요. 주소를 직접 입력해 주세요.';
 
@@ -231,23 +235,22 @@ export function ReportLocationField({
           setNotice({ severity: 'info', text: '선택한 도로명 주소로 지도 핀을 이동하고 있어요.' });
 
           try {
-            const coords = await geocodeAddressKo(selected);
+            const found = await locateAddressKo(selected);
             if (seq !== forwardSeqRef.current) return;
-            if (coords) {
-              onLocationChangeRef.current({ lat: coords.lat, lng: coords.lng });
+            if (found?.exact) {
+              onLocationChangeRef.current({ lat: found.lat, lng: found.lng });
               setNotice({ severity: 'success', text: '선택한 도로명 주소로 지도 핀을 이동했어요.' });
             } else {
+              // 도로 근처만 찾았으면 지도만 옮긴다. 좌표로 저장하면 담당자가 엉뚱한 건물로 갈 수 있다
+              if (found) mapRef.current?.setView([found.lat, found.lng], 16);
               setNotice({
-                severity: 'warning',
-                text: '선택한 주소를 입력했지만 좌표를 찾지 못했어요. 필요하면 지도에서 핀을 직접 지정해 주세요.',
+                severity: 'info',
+                text: found ? ADDRESS_NEAR_TEXT : ADDRESS_ONLY_TEXT,
               });
             }
           } catch {
             if (seq !== forwardSeqRef.current) return;
-            setNotice({
-              severity: 'warning',
-              text: '선택한 주소를 입력했지만 좌표를 찾지 못했어요. 필요하면 지도에서 핀을 직접 지정해 주세요.',
-            });
+            setNotice({ severity: 'info', text: ADDRESS_ONLY_TEXT });
           }
         },
       }).embed(container, { autoClose: false });
