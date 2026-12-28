@@ -1,6 +1,7 @@
 // 화면 1 · 홈·검색 (/)
 // 배치: 검색창 → 추천 검색어 칩 → 폐기물 분류 칸(품목 수) → 품목 수 → '자주 틀려요' 품목 → 나머지 품목
 // 폐기물 분류 칸(또는 헤더 '품목 검색' 메뉴)에서 분류를 고르면 /?type=분류 로 바뀌고 그 분류의 품목만 보여 준다.
+// 이때 품목 목록이 바로 보이게 목록 위치로 스크롤한다.
 
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import SearchIcon from '@mui/icons-material/Search';
@@ -19,8 +20,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useMemo, useState } from 'react';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link as RouterLink, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import type { Item } from '../../../../shared/types';
 import { getItems } from '../../api/items';
 import { errorMessage } from './apiHelpers';
@@ -40,6 +41,11 @@ export function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const wasteType = parseWasteType(searchParams.get('type'));
+  const { key: locationKey } = useLocation();
+  const navigationType = useNavigationType();
+  const listRef = useRef<HTMLDivElement>(null);
+  // 마지막으로 스크롤을 끝낸 이동. 검색 결과가 바뀔 때마다 다시 스크롤하지 않게 한다.
+  const scrolledKey = useRef<string | null>(null);
 
   // 앞뒤 공백만 바뀐 입력은 같은 검색으로 보고 다시 요청하지 않는다.
   const q = query.trim();
@@ -69,6 +75,15 @@ export function HomePage() {
       clearTimeout(timer);
     };
   }, [q]);
+
+  // 분류를 새로 골랐을 때만 목록으로 내려간다. 뒤로 가기와 새로고침(POP)에서는 보던 위치를 그대로 둔다.
+  // 다른 화면에서 들어오면 목록을 다 불러온 뒤에 움직인다.
+  useEffect(() => {
+    if (!wasteType || navigationType === 'POP' || loading || scrolledKey.current === locationKey) return;
+    scrolledKey.current = locationKey;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    listRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }, [wasteType, navigationType, loading, locationKey]);
 
   const typeCounts = useMemo(() => (allItems ? countByWasteType(allItems) : null), [allItems]);
 
@@ -123,44 +138,47 @@ export function HomePage() {
 
       {error && <Alert severity="error">{error}</Alert>}
 
-      {loading && items.length === 0 ? (
-        <Stack spacing={1}>
-          {[0, 1, 2].map((n) => (
-            <Skeleton key={n} variant="rounded" height={64} />
-          ))}
-        </Stack>
-      ) : !error && shown.length === 0 ? (
-        <Card>
-          <CardContent sx={{ p: { xs: 3, sm: 4 }, textAlign: 'center' }}>
-            <Typography color="text.secondary">
-              {/* 검색어 없이 분류만 골랐는데 0개면 그 분류에 품목이 정말 없는 것 */}
-              {wasteType && !q
-                ? `'${wasteType}'에 해당하는 품목은 아직 준비 중이에요.`
-                : '검색 결과가 없어요. 다른 이름으로 찾아보세요.'}
-            </Typography>
-          </CardContent>
-        </Card>
-      ) : (
-        <Box sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 0.15s' }}>
-          <Typography color="text.secondary" sx={{ mb: 2 }}>
-            {countLabel}{' '}
-            <Typography component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
-              {shown.length}개
-            </Typography>
-          </Typography>
-          <Stack spacing={4}>
-            {mistakes.length > 0 && (
-              <ItemSection
-                title="자주 틀려요"
-                description="많은 분들이 헷갈리는 품목이에요. 먼저 확인해 보세요."
-                items={mistakes}
-                highlight
-              />
-            )}
-            {others.length > 0 && <ItemSection title="다른 품목" items={others} />}
+      {/* 위에 고정된 메뉴(높이 64px)에 품목 수가 가려지지 않게 여백을 둔다 */}
+      <Box ref={listRef} sx={{ scrollMarginTop: '88px' }}>
+        {loading && items.length === 0 ? (
+          <Stack spacing={1}>
+            {[0, 1, 2].map((n) => (
+              <Skeleton key={n} variant="rounded" height={64} />
+            ))}
           </Stack>
-        </Box>
-      )}
+        ) : !error && shown.length === 0 ? (
+          <Card>
+            <CardContent sx={{ p: { xs: 3, sm: 4 }, textAlign: 'center' }}>
+              <Typography color="text.secondary">
+                {/* 검색어 없이 분류만 골랐는데 0개면 그 분류에 품목이 정말 없는 것 */}
+                {wasteType && !q
+                  ? `'${wasteType}'에 해당하는 품목은 아직 준비 중이에요.`
+                  : '검색 결과가 없어요. 다른 이름으로 찾아보세요.'}
+              </Typography>
+            </CardContent>
+          </Card>
+        ) : (
+          <Box sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 0.15s' }}>
+            <Typography color="text.secondary" sx={{ mb: 2 }}>
+              {countLabel}{' '}
+              <Typography component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                {shown.length}개
+              </Typography>
+            </Typography>
+            <Stack spacing={4}>
+              {mistakes.length > 0 && (
+                <ItemSection
+                  title="자주 틀려요"
+                  description="많은 분들이 헷갈리는 품목이에요. 먼저 확인해 보세요."
+                  items={mistakes}
+                  highlight
+                />
+              )}
+              {others.length > 0 && <ItemSection title="다른 품목" items={others} />}
+            </Stack>
+          </Box>
+        )}
+      </Box>
     </Stack>
   );
 }

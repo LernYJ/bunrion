@@ -1,4 +1,6 @@
 // 제보 위치 입력 필드: 도로명 주소 검색(Daum Postcode embed Dialog) + GPS + Leaflet 핀 지도 + 관할 자치구 자동 인식
+// 배치: 버튼 2개(도로명 주소 찾기, 현재 위치로 입력) → 주소 칸(읽기 전용) → 지도
+// 주소는 버튼으로만 넣는다. 주소 검색 창을 불러오지 못했을 때만 직접 입력을 열어 준다(제보를 아예 못 하는 일을 막는다).
 
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
@@ -63,7 +65,8 @@ const ADDRESS_NEAR_TEXT =
 const ADDRESS_ONLY_TEXT =
   '주소를 입력했어요. 이대로 제보해도 돼요. 지도에서 정확한 곳을 누르면 핀도 함께 전달돼요.';
 const REVERSE_GEOCODE_FAIL_TEXT =
-  '주소를 찾지 못해 좌표를 넣지 않았어요. 주소를 직접 입력해 주세요.';
+  '이 위치의 주소를 찾지 못해 핀을 넣지 않았어요. 도로명 주소 찾기를 이용해 주세요.';
+const PIN_LOCKED_TEXT = '위 버튼으로 주소를 먼저 넣어 주세요. 그다음 지도를 눌러 핀을 옮길 수 있어요.';
 
 function hasCoords(lat?: number, lng?: number): boolean {
   return (
@@ -92,6 +95,8 @@ export function ReportLocationField({
   const [notice, setNotice] = useState<{ severity: 'info' | 'warning' | 'success'; text: string } | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  // 주소 검색 창을 불러오지 못했을 때만 true
+  const [manualEntry, setManualEntry] = useState(false);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const postcodeContainerRef = useRef<HTMLDivElement | null>(null);
@@ -107,6 +112,11 @@ export function ReportLocationField({
   onLocationChangeRef.current = onLocationChange;
   onAddressChangeRef.current = onAddressChange;
   onClearLocationRef.current = onClearLocation;
+
+  // 지도는 주소를 넣은 뒤 핀을 조금 옮기는 데만 쓴다
+  const canMovePin = manualEntry || address.trim().length > 0;
+  const canMovePinRef = useRef(canMovePin);
+  canMovePinRef.current = canMovePin;
 
   const pinned = hasCoords(lat, lng);
   const centerLat = pinned ? lat! : DAEJEON_CENTER.lat;
@@ -159,12 +169,21 @@ export function ReportLocationField({
         }).addTo(map);
 
         marker.on('dragend', () => {
+          if (!canMovePinRef.current) {
+            marker.setLatLng([DAEJEON_CENTER.lat, DAEJEON_CENTER.lng]);
+            setNotice({ severity: 'info', text: PIN_LOCKED_TEXT });
+            return;
+          }
           const pos = marker.getLatLng();
           void handlePinMoved(pos.lat, pos.lng);
         });
 
         map.on('click', (e: { latlng?: { lat: number; lng: number } }) => {
           if (!e.latlng) return;
+          if (!canMovePinRef.current) {
+            setNotice({ severity: 'info', text: PIN_LOCKED_TEXT });
+            return;
+          }
           marker.setLatLng([e.latlng.lat, e.latlng.lng]);
           void handlePinMoved(e.latlng.lat, e.latlng.lng);
         });
@@ -176,7 +195,7 @@ export function ReportLocationField({
       })
       .catch(() => {
         if (!cancelled) {
-          setMapError('지도를 불러오지 못했어요. 네트워크 연결을 확인하거나 주소를 직접 입력해 주세요.');
+          setMapError('지도를 불러오지 못했어요. 지도가 없어도 도로명 주소 찾기로 제보할 수 있어요.');
         }
       });
 
@@ -255,7 +274,8 @@ export function ReportLocationField({
         },
       }).embed(container, { autoClose: false });
     } catch {
-      setPostcodeError('주소 검색 창을 불러오지 못했어요. 아래 주소 칸에 직접 입력해 주세요.');
+      setManualEntry(true);
+      setPostcodeError('주소 검색 창을 불러오지 못했어요. 이 창을 닫고 주소 칸에 직접 입력해 주세요.');
     } finally {
       setPostcodeLoading(false);
     }
@@ -272,7 +292,7 @@ export function ReportLocationField({
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setNotice({
         severity: 'warning',
-        text: '이 브라우저는 현재 위치 기능을 지원하지 않아요. 주소를 직접 입력하거나 도로명 주소 찾기를 이용해 주세요.',
+        text: '이 브라우저는 현재 위치 기능을 지원하지 않아요. 도로명 주소 찾기를 이용해 주세요.',
       });
       return;
     }
@@ -322,13 +342,13 @@ export function ReportLocationField({
         }
         if (gpsSeq !== reverseSeqRef.current) return;
 
-        let text = '현재 위치를 가져오지 못했어요. 주소를 직접 입력하거나 도로명 주소 찾기를 이용해 주세요.';
+        let text = '현재 위치를 가져오지 못했어요. 도로명 주소 찾기를 이용해 주세요.';
         if (geoError.code === geoError.PERMISSION_DENIED) {
-          text = '위치 권한이 거부됐어요. 브라우저 설정에서 권한을 허용하거나 주소를 직접 입력해 주세요.';
+          text = '위치 권한이 거부됐어요. 브라우저 설정에서 권한을 허용하거나 도로명 주소 찾기를 이용해 주세요.';
         } else if (geoError.code === geoError.POSITION_UNAVAILABLE) {
-          text = '현재 위치를 확인할 수 없어요. 기기 위치 설정이나 네트워크를 확인한 뒤 주소를 직접 입력해 주세요.';
+          text = '현재 위치를 확인할 수 없어요. 기기 위치 설정을 확인하거나 도로명 주소 찾기를 이용해 주세요.';
         } else if (geoError.code === geoError.TIMEOUT) {
-          text = '위치 확인 시간이 초과됐어요. 잠시 후 다시 시도하거나 주소를 직접 입력해 주세요.';
+          text = '위치 확인 시간이 초과됐어요. 잠시 후 다시 시도하거나 도로명 주소 찾기를 이용해 주세요.';
         }
         setNotice({ severity: 'warning', text });
       },
@@ -345,50 +365,68 @@ export function ReportLocationField({
 
   return (
     <Stack spacing={1.5}>
+      <Box>
+        <Typography sx={{ fontWeight: 600 }}>
+          제보할 위치{' '}
+          <Typography component="span" color="error" aria-hidden>
+            *
+          </Typography>
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          둘 중 편한 방법을 누르면 주소가 자동으로 들어가요.
+        </Typography>
+      </Box>
+
+      <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
+        <Button
+          type="button"
+          variant="outlined"
+          size="large"
+          startIcon={<SearchRoundedIcon />}
+          onClick={handleOpenPostcode}
+          sx={{ minHeight: 52, bgcolor: 'primary.light' }}
+        >
+          도로명 주소 찾기
+        </Button>
+        <Button
+          type="button"
+          variant="outlined"
+          size="large"
+          startIcon={gpsLoading ? <CircularProgress size={18} /> : <MyLocationRoundedIcon />}
+          onClick={handleUseGps}
+          disabled={gpsLoading}
+          sx={{ minHeight: 52, bgcolor: 'primary.light' }}
+        >
+          {gpsLoading ? '위치 확인 중…' : '현재 위치로 입력'}
+        </Button>
+      </Box>
+      <Typography variant="caption" color="text.secondary">
+        위치는 제보할 곳을 정하는 데만 써요. 좌표를 주소로 바꾸려고 OpenStreetMap에 보내요.
+      </Typography>
+
       <TextField
         label="주소"
         value={address}
         onChange={(e) => {
+          if (!manualEntry) return;
           forwardSeqRef.current += 1;
           reverseSeqRef.current += 1;
           setNotice(null);
           onClearLocation?.();
           onAddressChange(e.target.value);
         }}
-        onBlur={onAddressBlur}
-        placeholder="예: 대전 서구 둔산동 123"
+        // 읽기 전용일 때 칸을 누르면 주소 찾기 창을 연다
+        onClick={manualEntry ? undefined : handleOpenPostcode}
+        onBlur={manualEntry ? onAddressBlur : undefined}
+        placeholder={manualEntry ? '예: 대전 서구 둔산동 123' : '위 버튼을 누르면 여기에 들어가요'}
         required
         fullWidth
+        multiline={!manualEntry} // 긴 주소가 휴대폰에서 잘리지 않고 줄이 바뀌게
         error={error}
         helperText={helperText}
+        slotProps={{ htmlInput: { readOnly: !manualEntry }, inputLabel: { shrink: true } }}
+        sx={manualEntry ? undefined : { '& .MuiInputBase-root, & .MuiInputBase-input': { cursor: 'pointer' }, '& .MuiInputBase-root': { bgcolor: 'background.default' } }}
       />
-
-      <Stack spacing={0.5}>
-        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-          <Button
-            type="button"
-            variant="outlined"
-            size="small"
-            startIcon={<SearchRoundedIcon />}
-            onClick={handleOpenPostcode}
-          >
-            도로명 주소 찾기
-          </Button>
-          <Button
-            type="button"
-            variant="outlined"
-            size="small"
-            startIcon={gpsLoading ? <CircularProgress size={16} /> : <MyLocationRoundedIcon />}
-            onClick={handleUseGps}
-            disabled={gpsLoading}
-          >
-            {gpsLoading ? '위치 확인 중…' : '현재 위치로 입력'}
-          </Button>
-        </Stack>
-        <Typography variant="caption" color="text.secondary">
-          위치는 제보할 곳을 정하는 데만 써요. 좌표를 주소로 바꾸려고 OpenStreetMap에 보내요.
-        </Typography>
-      </Stack>
 
       {/* 관할 자치구 자동 인식 배지 */}
       {address.trim().length > 0 && (
@@ -417,7 +455,7 @@ export function ReportLocationField({
                 '& .MuiChip-icon': { color: '#B45309' },
               }}
             />
-          ) : (
+          ) : manualEntry ? (
             <Chip
               icon={<InfoOutlinedIcon />}
               label="주소 앞부분에 구 이름(서구·유성구·중구·대덕구·동구)을 넣으면 자동 분류돼요"
@@ -425,7 +463,7 @@ export function ReportLocationField({
               variant="outlined"
               sx={{ borderColor: 'divider', color: 'text.secondary' }}
             />
-          )}
+          ) : null}
         </Box>
       )}
 
@@ -463,7 +501,9 @@ export function ReportLocationField({
           >
             {pinned
               ? '위치 핀 지정됨 · 클릭·드래그로 미세 조정 가능'
-              : '핀 미지정 · 지도를 눌러 정확한 위치를 표시해 주세요'}
+              : canMovePin
+                ? '핀 미지정 · 지도를 눌러 정확한 위치를 표시해 주세요'
+                : '주소를 넣으면 지도에서 핀을 옮길 수 있어요'}
           </Typography>
           <Button
             component="a"
