@@ -16,7 +16,7 @@ import {
   buildKakaoMapUrl,
   createPinIcon,
   ensureLeafletLoaded,
-  geocodeAddressKo,
+  locateAddressKo,
 } from '../../utils/locationPlatform';
 
 export type AdminLocationMapCardProps = {
@@ -48,18 +48,19 @@ export function AdminLocationMapCard({
   const safeAddress = typeof address === 'string' ? address.trim() : '';
   const hasSavedCoords = hasValidCoords(lat, lng) && typeof lat === 'number' && typeof lng === 'number';
 
-  const [approxCoords, setApproxCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [lookupResult, setLookupResult] = useState<{ lat: number; lng: number; exact: boolean } | null>(null);
   const [approxLoading, setApproxLoading] = useState(false);
   const [approxError, setApproxError] = useState('');
 
   useEffect(() => {
-    setApproxCoords(null);
+    setLookupResult(null);
     setApproxLoading(false);
     setApproxError('');
   }, [reportId, safeAddress, hasSavedCoords]);
 
-  const displayCoords = hasSavedCoords ? { lat: lat as number, lng: lng as number } : approxCoords;
-  const isApprox = !hasSavedCoords && approxCoords !== null;
+  const displayCoords = hasSavedCoords ? { lat: lat as number, lng: lng as number } : lookupResult;
+  const isApproxBuilding = !hasSavedCoords && lookupResult?.exact === true;
+  const isApproxArea = !hasSavedCoords && lookupResult?.exact === false;
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<{ remove: () => void; invalidateSize: () => void } | null>(null);
@@ -71,12 +72,12 @@ export function AdminLocationMapCard({
     setApproxLoading(true);
     setApproxError('');
     try {
-      const found = await geocodeAddressKo(safeAddress);
+      const found = await locateAddressKo(safeAddress);
       if (!found) {
-        setApproxError("주소만으로 정확한 건물 위치를 찾지 못했습니다. 옆 '지도에서 보기'로 카카오맵에서 확인해 주세요.");
+        setApproxError("주소로 위치를 찾지 못했습니다. 옆 '지도에서 보기'로 카카오맵에서 확인해 주세요.");
         return;
       }
-      setApproxCoords(found);
+      setLookupResult(found);
     } finally {
       setApproxLoading(false);
     }
@@ -117,14 +118,19 @@ export function AdminLocationMapCard({
           attribution: '&copy; OpenStreetMap contributors',
         }).addTo(map);
 
-        const marker = L.marker([displayCoords.lat, displayCoords.lng], {
-          icon: createPinIcon(L, isApprox ? '#D97706' : '#059669'),
-        }).addTo(map);
+        if (!isApproxArea) {
+          const marker = L.marker([displayCoords.lat, displayCoords.lng], {
+            icon: createPinIcon(L, isApproxBuilding ? '#D97706' : '#059669'),
+          }).addTo(map);
 
-        marker.bindTooltip(isApprox ? `신고 #${reportId} (추정 위치)` : `신고 #${reportId}`, {
-          direction: 'top',
-          offset: [0, -34],
-        });
+          marker.bindTooltip(
+            isApproxBuilding ? `신고 #${reportId} (추정 위치)` : `신고 #${reportId}`,
+            {
+              direction: 'top',
+              offset: [0, -34],
+            },
+          );
+        }
 
         mapInstanceRef.current = map;
         resizeTimer = window.setTimeout(() => {
@@ -154,13 +160,14 @@ export function AdminLocationMapCard({
         mapInstanceRef.current = null;
       }
     };
-  }, [displayCoords?.lat, displayCoords?.lng, isApprox, reportId]);
+  }, [displayCoords?.lat, displayCoords?.lng, isApproxBuilding, isApproxArea, reportId]);
 
-  const kakaoUrl = displayCoords
-    ? buildKakaoMapUrl(`신고 #${reportId}`, displayCoords.lat, displayCoords.lng, safeAddress)
-    : safeAddress
-      ? buildKakaoMapUrl(safeAddress, undefined, undefined, safeAddress)
-      : '';
+  const kakaoUrl =
+    displayCoords && !isApproxArea
+      ? buildKakaoMapUrl(`신고 #${reportId}`, displayCoords.lat, displayCoords.lng, safeAddress)
+      : safeAddress
+        ? buildKakaoMapUrl(safeAddress, undefined, undefined, safeAddress)
+        : '';
 
   if (!displayCoords) {
     return (
@@ -190,7 +197,7 @@ export function AdminLocationMapCard({
               </Typography>
               <Typography variant="caption" color="text.secondary">
                 {safeAddress
-                  ? '제보자가 핀을 찍지 않은 제보입니다. 주소로 대략 위치를 보거나 외부 지도에서 확인할 수 있습니다.'
+                  ? '제보자가 핀을 찍지 않은 제보입니다. 주소로 위치를 찾거나 외부 지도에서 확인할 수 있습니다.'
                   : '좌표와 주소 정보가 없는 제보입니다.'}
               </Typography>
             </Box>
@@ -213,7 +220,7 @@ export function AdminLocationMapCard({
                 }
                 sx={{ bgcolor: '#FFFFFF' }}
               >
-                {approxLoading ? '위치 찾는 중…' : '지도로 대략 위치 보기'}
+                {approxLoading ? '위치 찾는 중…' : '주소로 위치 찾기'}
               </Button>
             )}
             {kakaoUrl ? (
@@ -327,11 +334,18 @@ export function AdminLocationMapCard({
         }}
       >
         <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <PlaceOutlinedIcon sx={{ fontSize: 17, color: isApprox ? '#D97706' : 'primary.main' }} />
-          <Typography variant="body2" sx={{ fontWeight: 600, color: isApprox ? '#B45309' : 'primary.dark' }}>
-            {isApprox
+          <PlaceOutlinedIcon
+            sx={{ fontSize: 17, color: isApproxBuilding || isApproxArea ? '#D97706' : 'primary.main' }}
+          />
+          <Typography
+            variant="body2"
+            sx={{ fontWeight: 600, color: isApproxBuilding || isApproxArea ? '#B45309' : 'primary.dark' }}
+          >
+            {isApproxBuilding
               ? '주소로 찾은 추정 위치 (제보자가 찍은 핀 아님)'
-              : '정확한 현장 위치 핀 포함됨'}
+              : isApproxArea
+                ? '도로·동 근처 지도 (정확한 건물 좌표 없음 · 카카오맵 확인 권장)'
+                : '정확한 현장 위치 핀 포함됨'}
           </Typography>
         </Stack>
 
