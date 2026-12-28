@@ -1,4 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": ["src/**/*.test.ts"]
+  // dev.ts와 demoAuth.ts는 개발할 때만 쓴다. 배포 묶음에 시연 계정이 들어가지 않게 뺀다
+  "exclude": ["src/**/*.test.ts", "src/dev.ts", "src/auth/demoAuth.ts"]
 }

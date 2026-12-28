@@ -1,5 +1,5 @@
 // 화면 2 · 품목 상세 (/items/:id)
-// 배치: 이름 → 분류 칩 → 한 줄 결론 → 버리는 방법 → 주의할 점 → 구청별 주의사항 → '목록으로'·제보 버튼
+// 배치: 이름 → 분류 칩 → 한 줄 결론 → 네컷 배출 방법(steps가 있을 때만) → 버리는 방법 → 주의할 점 → 구청별 주의사항 → '목록으로'·제보 버튼
 
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
@@ -21,6 +21,7 @@ import { getItem } from '../../api/items';
 import { errorMessage, parseId } from './apiHelpers';
 import { CategoryChip, CommonMistakeChip } from './citizenUi';
 import { getCautionGuide, getHeadline } from './disposalGuide';
+import { DisposalSteps } from './DisposalSteps';
 
 export function ItemDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -114,6 +115,8 @@ export function ItemDetailPage() {
           </CardContent>
         </Card>
       )}
+
+      <DisposalSteps item={item} />
 
       <Card component="section">
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>

@@ -11,6 +11,9 @@ const HEADLINE_BY_NAME: [keyword: string, headline: string][] = [
   ['아이스팩', '물 아이스팩은 비닐류로, 젤 아이스팩은 종량제봉투에 버려요'],
   ['종이팩', '일반 종이와 섞지 말고 종이팩 전용 수거함에 버려요'],
   ['투명 페트병', '라벨을 떼고 다른 플라스틱과 따로 모아 버려요'],
+  ['깨진 유리', '신문지로 싸서 종량제봉투에 버려요'],
+  ['부탄가스', '내용물을 완전히 비우고 금속류로 분리배출해요'],
+  ['튜브', '본체·뚜껑은 플라스틱류로, 펌프와 복합재질 튜브는 종량제봉투에 버려요'],
   ['판유리', '유리병으로 재활용되지 않고, 구마다 버리는 방법이 달라요'],
   ['뼈·조개껍데기', '음식물쓰레기에 섞지 말고 따로 버려요'],
   ['음식물쓰레기', '이물질과 물기를 빼고 구청이 정한 방식으로 버려요'],
@@ -34,8 +37,9 @@ const HEADLINE_BY_CATEGORY: Record<string, string> = {
   스티로폼: '스티로폼으로 분리배출해요',
 };
 
-/** 한 줄 결론. 확실히 정할 수 없는 품목이면 null (화면에서는 결론 상자를 숨긴다) */
+/** 한 줄 결론. 품목에 where(어디에 버리는지)가 있으면 그것을 먼저 쓴다. 확실히 정할 수 없는 품목이면 null (화면에서는 결론 상자를 숨긴다) */
 export function getHeadline(item: Item): string | null {
+  if (item.where) return item.where;
   const byName = HEADLINE_BY_NAME.find(([keyword]) => item.name.includes(keyword));
   if (byName) return byName[1];
   if (item.category === '일반쓰레기') {

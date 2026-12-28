@@ -8,13 +8,14 @@ import {
   type ReportStatus,
   type ReportType,
 } from '../../../shared/types';
+import { isAdminRequest, requireAdmin } from '../auth/adminAccess';
 import { reportStore } from '../store/reports';
 import { parseId } from '../utils/parseId';
 import {
   createViewToken,
   hashViewToken,
   isReportOwner,
-  toOwnerReport,
+  toFullReport,
   toPublicReport,
 } from '../utils/reportAccess';
 
@@ -79,14 +80,14 @@ reportsRouter.post('/', async (req, res) => {
     viewTokenHash: hashViewToken(viewToken),
   });
 
-  const body: CreateReportResponse = { ...toOwnerReport(report), viewToken };
+  const body: CreateReportResponse = { ...toFullReport(report), viewToken };
   res.status(201).json(body);
 });
 
 // GET /api/reports?type=&status= → Report[]
 // 미전달이나 빈 문자열("")은 필터 제외, 목록에 없는 값이면 400
-// 아직 누구나 부를 수 있으므로 좌표를 뺀다. 담당자 확인이 생기면 담당자에게만 넣는다
-reportsRouter.get('/', async (req, res) => {
+// 담당자로 확인됐을 때만 좌표를 넣는다
+reportsRouter.get('/', requireAdmin, async (req, res) => {
   const { type, status } = req.query;
 
   const isValid = (value: unknown, allowed: readonly string[]) =>
@@ -101,11 +102,11 @@ reportsRouter.get('/', async (req, res) => {
     type: type ? (type as ReportType) : undefined,
     status: status ? (status as ReportStatus) : undefined,
   });
-  res.json(reports.map(toPublicReport));
+  res.json(reports.map(res.locals.isAdmin ? toFullReport : toPublicReport));
 });
 
 // GET /api/reports/:id → Report (형식 오류 400, 없으면 404)
-// X-Report-Token이 맞을 때만 좌표를 넣는다. 틀려도 오류가 아니라 좌표만 빼고 200
+// 제보한 사람(X-Report-Token)이거나 담당자(Authorization)일 때만 좌표를 넣는다. 틀려도 오류가 아니라 좌표만 빼고 200
 reportsRouter.get('/:id', async (req, res) => {
   const id = parseId(req.params.id);
   if (id === null) return sendError(res, 400, INVALID_ID);
@@ -113,13 +114,13 @@ reportsRouter.get('/:id', async (req, res) => {
   const report = await reportStore.find(id);
   if (!report) return sendError(res, 404, NOT_FOUND);
 
-  const isOwner = isReportOwner(report, req.get('X-Report-Token'));
-  res.json(isOwner ? toOwnerReport(report) : toPublicReport(report));
+  const canSeeAll = isReportOwner(report, req.get('X-Report-Token')) || (await isAdminRequest(req));
+  res.json(canSeeAll ? toFullReport(report) : toPublicReport(report));
 });
 
 // PATCH /api/reports/:id (body: { status }) → 바뀐 Report
 // 역방향 변경(완료 → 접수)과 같은 상태 재요청도 허용 (API.md 확정 정책)
-reportsRouter.patch('/:id', async (req, res) => {
+reportsRouter.patch('/:id', requireAdmin, async (req, res) => {
   const id = parseId(req.params.id);
   if (id === null) return sendError(res, 400, INVALID_ID);
 
@@ -129,5 +130,5 @@ reportsRouter.patch('/:id', async (req, res) => {
   const report = await reportStore.updateStatus(id, parsed.data.status);
   if (!report) return sendError(res, 404, NOT_FOUND);
 
-  res.json(toPublicReport(report));
+  res.json(res.locals.isAdmin ? toFullReport(report) : toPublicReport(report));
 });

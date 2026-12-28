@@ -31,7 +31,7 @@ import {
 import { BrandMark } from './components/BrandMark';
 import {
   getAdminDemoSession,
-  setAdminDemoSession,
+  logoutAdminSession,
   subscribeAdminAuthChange,
 } from './mock/reports';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
@@ -87,7 +87,7 @@ export function App() {
   };
 
   const handleAdminLogout = () => {
-    setAdminDemoSession(false);
+    logoutAdminSession();
     closeMobileDrawer();
     navigate('/admin/login', { replace: true });
   };
