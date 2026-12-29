@@ -203,17 +203,20 @@ function ReportStatusCard({ report, onUpdated }: ReportStatusCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [previewPhotoUrl, setPreviewPhotoUrl] = useState<string | null>(null);
 
   // 이 브라우저에서 한 제보(열쇠가 있음)이고, 담당자가 처리를 시작하기 전일 때만 취소할 수 있다
   const viewToken = readSavedReports().find((saved) => saved.id === report.id)?.viewToken;
   const canCancel = Boolean(viewToken) && report.status === '접수' && !report.isInvalid && !report.isCanceled;
+  const photoUrls = report.photoUrls ?? [];
 
   const handleCancel = async () => {
     if (!viewToken || canceling) return;
     setCanceling(true);
     setCancelError(null);
     try {
-      onUpdated(await cancelReport(report.id, viewToken));
+      const canceled = await cancelReport(report.id, viewToken);
+      onUpdated({ ...canceled, photoUrls: canceled.photoUrls ?? report.photoUrls });
     } catch (err) {
       setCancelError(errorMessage(err));
       // 그 사이 담당자가 처리를 시작했을 수 있다 → 최신 상태로 다시 보여 준다
@@ -262,6 +265,49 @@ function ReportStatusCard({ report, onUpdated }: ReportStatusCardProps) {
             <InfoRow label="내용" value={report.content} />
             <InfoRow label="주소" value={report.address} />
             <InfoRow label="등록 시각" value={formatDate(report.createdAt)} />
+            {photoUrls.length > 0 ? (
+              <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-start' }}>
+                <Typography component="dt" variant="body2" color="text.secondary" sx={{ width: 72, flexShrink: 0, pt: 0.5 }}>
+                  첨부 사진
+                </Typography>
+                <Box component="dd" sx={{ m: 0 }}>
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                    {photoUrls.map((url, index) => (
+                      <Box
+                        key={`${url}-${index}`}
+                        component="button"
+                        type="button"
+                        aria-label={`첨부 사진 ${index + 1}번 크게 보기`}
+                        onClick={() => setPreviewPhotoUrl(url)}
+                        sx={{
+                          p: 0,
+                          border: '1px solid',
+                          borderColor: 'divider',
+                          borderRadius: 1.5,
+                          overflow: 'hidden',
+                          width: 84,
+                          height: 84,
+                          cursor: 'pointer',
+                          bgcolor: '#F8FAFC',
+                          display: 'block',
+                          '&:hover': { borderColor: 'primary.main' },
+                          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+                        }}
+                      >
+                        <Box
+                          component="img"
+                          src={url}
+                          alt={`제보 ${report.id}번 첨부 사진 ${index + 1}`}
+                          sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </Box>
+                    ))}
+                  </Stack>
+                </Box>
+              </Stack>
+            ) : report.photoCount ? (
+              <InfoRow label="첨부 사진" value={`${report.photoCount}장 (제보한 브라우저에서만 볼 수 있어요)`} />
+            ) : null}
           </Stack>
 
           {cancelError && <Alert severity="error">{cancelError}</Alert>}
@@ -278,6 +324,28 @@ function ReportStatusCard({ report, onUpdated }: ReportStatusCardProps) {
           )}
         </Stack>
       </CardContent>
+
+      <Dialog
+        open={Boolean(previewPhotoUrl)}
+        onClose={() => setPreviewPhotoUrl(null)}
+        maxWidth="sm"
+        fullWidth
+        aria-label="첨부 사진 크게 보기"
+      >
+        <DialogContent sx={{ p: 1.5, textAlign: 'center', bgcolor: '#0F172A' }}>
+          {previewPhotoUrl && (
+            <Box
+              component="img"
+              src={previewPhotoUrl}
+              alt={`제보 ${report.id}번 첨부 사진 확대`}
+              sx={{ maxWidth: '100%', maxHeight: '75vh', objectFit: 'contain', display: 'block', mx: 'auto' }}
+            />
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 2, py: 1.5 }}>
+          <Button onClick={() => setPreviewPhotoUrl(null)}>닫기</Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog
         open={confirmOpen}
