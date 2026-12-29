@@ -45,7 +45,20 @@ const STATUS_PIN_COLOR: Record<ReportStatus, string> = {
   완료: '#059669',
 };
 
-function hasValidCoords(report: Report): report is Report & { lat: number; lng: number } {
+// 확대 레벨이 이 값 미만이면 화면상 가까운 핀들을 원형 건수 배지로 묶고, 이상이면 개별 핀으로 펼친다.
+const CLUSTER_DISABLE_ZOOM = 16;
+const CLUSTER_RADIUS_PX = 52;
+const STATUS_PRIORITY: ReportStatus[] = ['접수', '처리중', '완료'];
+
+type MappedReport = Report & { lat: number; lng: number };
+
+type ReportCluster = {
+  lat: number;
+  lng: number;
+  items: MappedReport[];
+};
+
+function hasValidCoords(report: Report): report is MappedReport {
   return (
     typeof report.lat === 'number' &&
     Number.isFinite(report.lat) &&
@@ -56,6 +69,100 @@ function hasValidCoords(report: Report): report is Report & { lat: number; lng: 
     report.lng >= -180 &&
     report.lng <= 180
   );
+}
+
+/** 현재 지도 확대 레벨의 화면 픽셀 거리를 기준으로 인접 핀을 묶는다. */
+function clusterByPixelDistance(
+  map: any,
+  reports: MappedReport[],
+  radiusPx: number,
+): ReportCluster[] {
+  const clusters: Array<{
+    latSum: number;
+    lngSum: number;
+    pointX: number;
+    pointY: number;
+    items: MappedReport[];
+  }> = [];
+
+  for (const report of reports) {
+    const pt = map.latLngToContainerPoint([report.lat, report.lng]);
+    let matched: (typeof clusters)[number] | null = null;
+    for (const c of clusters) {
+      const dx = pt.x - c.pointX;
+      const dy = pt.y - c.pointY;
+      if (dx * dx + dy * dy <= radiusPx * radiusPx) {
+        matched = c;
+        break;
+      }
+    }
+    if (matched) {
+      const n = matched.items.length;
+      matched.items.push(report);
+      matched.latSum += report.lat;
+      matched.lngSum += report.lng;
+      matched.pointX = (matched.pointX * n + pt.x) / (n + 1);
+      matched.pointY = (matched.pointY * n + pt.y) / (n + 1);
+    } else {
+      clusters.push({
+        latSum: report.lat,
+        lngSum: report.lng,
+        pointX: pt.x,
+        pointY: pt.y,
+        items: [report],
+      });
+    }
+  }
+
+  return clusters.map((c) => ({
+    lat: c.latSum / c.items.length,
+    lng: c.lngSum / c.items.length,
+    items: c.items,
+  }));
+}
+
+function getClusterStatus(items: MappedReport[]): ReportStatus {
+  for (const st of STATUS_PRIORITY) {
+    if (items.some((r) => r.status === st)) return st;
+  }
+  return '접수';
+}
+
+function formatClusterTooltip(items: MappedReport[]): string {
+  const parts = STATUS_PRIORITY.map((st) => {
+    const count = items.filter((r) => r.status === st).length;
+    return count > 0 ? `${st} ${count}` : '';
+  }).filter(Boolean);
+  return `이 구역 ${items.length}건 (${parts.join(' · ')}) · 클릭해서 확대`;
+}
+
+function createClusterIcon(L: any, count: number, color: string, hasSelected: boolean): any {
+  const size = count >= 10 ? 48 : count >= 5 ? 42 : 36;
+  const ringBorder = hasSelected ? '#0F172A' : '#FFFFFF';
+  const html = `<div style="
+    width:${size}px;
+    height:${size}px;
+    border-radius:9999px;
+    background:${color};
+    color:#FFFFFF;
+    border:3px solid ${ringBorder};
+    box-shadow:0 2px 6px rgba(15,23,42,0.28);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:800;
+    font-size:${count >= 10 ? 14 : 13}px;
+    font-variant-numeric:tabular-nums;
+    line-height:1;
+    cursor:pointer;
+  " aria-label="제보 ${count}건 묶음">${count}</div>`;
+
+  return L.divIcon({
+    className: 'bunrion-map-cluster',
+    html,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
 }
 
 export function AdminReportsMapView({
@@ -69,6 +176,7 @@ export function AdminReportsMapView({
   const [showDensity, setShowDensity] = useState(true);
   const [unmappedInfoOpen, setUnmappedInfoOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [zoomLevel, setZoomLevel] = useState(12);
   const [mapLoading, setMapLoading] = useState(true);
   const [mapError, setMapError] = useState('');
 
@@ -112,6 +220,13 @@ export function AdminReportsMapView({
 
         layerGroupRef.current = L.layerGroup().addTo(map);
         mapRef.current = map;
+        setZoomLevel(map.getZoom());
+
+        map.on('zoomend', () => {
+          if (!cancelled) {
+            setZoomLevel(map.getZoom());
+          }
+        });
 
         resizeTimer = window.setTimeout(() => {
           if (!cancelled) {
@@ -159,70 +274,10 @@ export function AdminReportsMapView({
       return;
     }
 
-    // 같은 위치에 겹치는 제보는 작은 원형으로 살짝 벌려 모든 핀을 누를 수 있게 한다
-    const grouped = new Map<string, Array<Report & { lat: number; lng: number }>>();
-    for (const report of mappedReports) {
-      const key = `${report.lat.toFixed(5)},${report.lng.toFixed(5)}`;
-      const bucket = grouped.get(key);
-      if (bucket) bucket.push(report);
-      else grouped.set(key, [report]);
-    }
+    const bounds: Array<[number, number]> = mappedReports.map((r) => [r.lat, r.lng]);
 
-    const bounds: Array<[number, number]> = [];
-    const activeId = selectedReport?.id ?? null;
-
-    for (const group of grouped.values()) {
-      group.forEach((report, idx) => {
-        const angle = group.length > 1 ? (idx * 2 * Math.PI) / group.length : 0;
-        const offset = group.length > 1 ? 0.00018 : 0;
-        const displayLat = report.lat + offset * Math.sin(angle);
-        const displayLng = report.lng + offset * Math.cos(angle);
-
-        const color = STATUS_PIN_COLOR[report.status];
-        const isSelected = activeId === report.id;
-        bounds.push([report.lat, report.lng]);
-
-        if (showDensity) {
-          L.circle([report.lat, report.lng], {
-            radius: 280,
-            color,
-            fillColor: color,
-            fillOpacity: 0.16,
-            stroke: false,
-            interactive: false,
-          }).addTo(layerGroup);
-        }
-
-        const icon = isSelected
-          ? L.divIcon({
-              className: 'bunrion-map-pin-selected',
-              html: `<svg width="34" height="44" viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <path d="M14 1C6.82 1 1 6.82 1 14c0 9.75 13 21 13 21s13-11.25 13-21C27 6.82 21.18 1 14 1Z" fill="${color}" stroke="#0F172A" stroke-width="2.5"/>
-                <circle cx="14" cy="14" r="5" fill="#ffffff"/>
-              </svg>`,
-              iconSize: [34, 44],
-              iconAnchor: [17, 42],
-              popupAnchor: [0, -38],
-            })
-          : createPinIcon(L, color);
-
-        const marker = L.marker([displayLat, displayLng], {
-          icon,
-          zIndexOffset: isSelected ? 1000 : 0,
-        }).addTo(layerGroup);
-
-        marker.bindTooltip(`#${report.id} · ${report.type} (${report.status})`, {
-          direction: 'top',
-          offset: [0, isSelected ? -40 : -34],
-        });
-
-        marker.on('click', () => {
-          setSelectedId(report.id);
-        });
-      });
-    }
-
-    // 밀집도 토글이나 핀 선택만 바뀐 경우에는 현재 확대·위치를 그대로 유지한다
+    // 좌표 목록이 바뀐 경우에만 먼저 화면 범위를 맞춘 뒤 현재 줌 기준으로 클러스터링한다.
+    // 밀집도 토글·핀 선택·줌 변경만 일어난 경우에는 사용자가 보던 확대·위치를 그대로 유지한다.
     if (prevReportKeyRef.current !== coordKey) {
       prevReportKeyRef.current = coordKey;
       if (bounds.length === 1) {
@@ -231,7 +286,116 @@ export function AdminReportsMapView({
         map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15, animate: false });
       }
     }
-  }, [mappedReports, showDensity, mapLoading, selectedReport?.id]);
+
+    const currentZoom = map.getZoom();
+    const activeId = selectedReport?.id ?? null;
+
+    if (showDensity) {
+      for (const report of mappedReports) {
+        const color = STATUS_PIN_COLOR[report.status];
+        L.circle([report.lat, report.lng], {
+          radius: 280,
+          color,
+          fillColor: color,
+          fillOpacity: 0.16,
+          stroke: false,
+          interactive: false,
+        }).addTo(layerGroup);
+      }
+    }
+
+    const addSinglePin = (report: MappedReport, displayLat: number, displayLng: number) => {
+      const color = STATUS_PIN_COLOR[report.status];
+      const isSelected = activeId === report.id;
+      const icon = isSelected
+        ? L.divIcon({
+            className: 'bunrion-map-pin-selected',
+            html: `<svg width="34" height="44" viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M14 1C6.82 1 1 6.82 1 14c0 9.75 13 21 13 21s13-11.25 13-21C27 6.82 21.18 1 14 1Z" fill="${color}" stroke="#0F172A" stroke-width="2.5"/>
+              <circle cx="14" cy="14" r="5" fill="#ffffff"/>
+            </svg>`,
+            iconSize: [34, 44],
+            iconAnchor: [17, 42],
+            popupAnchor: [0, -38],
+          })
+        : createPinIcon(L, color);
+
+      const marker = L.marker([displayLat, displayLng], {
+        icon,
+        zIndexOffset: isSelected ? 1000 : 0,
+      }).addTo(layerGroup);
+
+      marker.bindTooltip(`#${report.id} · ${report.type} (${report.status})`, {
+        direction: 'top',
+        offset: [0, isSelected ? -40 : -34],
+      });
+
+      marker.on('click', () => {
+        setSelectedId(report.id);
+      });
+    };
+
+    if (currentZoom >= CLUSTER_DISABLE_ZOOM) {
+      // 충분히 확대한 상태: 같은 위치에 겹치는 제보는 작은 원형으로 살짝 벌려 모든 핀을 누를 수 있게 한다.
+      const grouped = new Map<string, MappedReport[]>();
+      for (const report of mappedReports) {
+        const key = `${report.lat.toFixed(5)},${report.lng.toFixed(5)}`;
+        const bucket = grouped.get(key);
+        if (bucket) bucket.push(report);
+        else grouped.set(key, [report]);
+      }
+
+      for (const group of grouped.values()) {
+        group.forEach((report, idx) => {
+          const angle = group.length > 1 ? (idx * 2 * Math.PI) / group.length : 0;
+          const offset = group.length > 1 ? 0.00018 : 0;
+          addSinglePin(report, report.lat + offset * Math.sin(angle), report.lng + offset * Math.cos(angle));
+        });
+      }
+    } else {
+      const clusters = clusterByPixelDistance(map, mappedReports, CLUSTER_RADIUS_PX);
+      for (const cluster of clusters) {
+        if (cluster.items.length === 1) {
+          const only = cluster.items[0];
+          addSinglePin(only, only.lat, only.lng);
+          continue;
+        }
+
+        const color = STATUS_PIN_COLOR[getClusterStatus(cluster.items)];
+        const hasSelected = activeId !== null && cluster.items.some((r) => r.id === activeId);
+        const clusterMarker = L.marker([cluster.lat, cluster.lng], {
+          icon: createClusterIcon(L, cluster.items.length, color, hasSelected),
+          zIndexOffset: hasSelected ? 900 : 500,
+        }).addTo(layerGroup);
+
+        clusterMarker.bindTooltip(formatClusterTooltip(cluster.items), {
+          direction: 'top',
+          offset: [0, -22],
+        });
+
+        clusterMarker.on('click', () => {
+          const clusterBounds = cluster.items.map((r) => [r.lat, r.lng] as [number, number]);
+          const lats = cluster.items.map((r) => r.lat);
+          const lngs = cluster.items.map((r) => r.lng);
+          const span = Math.max(
+            Math.max(...lats) - Math.min(...lats),
+            Math.max(...lngs) - Math.min(...lngs),
+          );
+          if (span < 0.0001) {
+            map.setView([cluster.lat, cluster.lng], Math.max(currentZoom + 2, CLUSTER_DISABLE_ZOOM), {
+              animate: false,
+            });
+          } else {
+            map.fitBounds(clusterBounds, {
+              padding: [56, 56],
+              maxZoom: CLUSTER_DISABLE_ZOOM,
+              animate: false,
+            });
+          }
+        });
+      }
+    }
+  }, [mappedReports, showDensity, mapLoading, selectedReport?.id, zoomLevel]);
 
   return (
     <Box>
@@ -308,6 +472,9 @@ export function AdminReportsMapView({
                 </Typography>
               </Stack>
             ))}
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem', ml: 0.5 }}>
+              · 축소 시 건수 배지로 묶임
+            </Typography>
           </Stack>
         </Box>
 
