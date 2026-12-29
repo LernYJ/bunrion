@@ -92,7 +92,23 @@ jobs:
           cp -r server/dist server/node_modules server/package.json server/package-lock.json deploy/
           cp -r client/dist deploy/public
 
+      # 머지를 연달아 하면 배포가 여러 번 돌고, 먼저 머지한 옛 커밋의 배포가 나중에 끝나
+      # 사이트를 옛 코드로 덮어쓸 수 있다. 올리기 직전에 main 최신 커밋인지 다시 보고, 아니면 건너뛴다.
+      # (최신 커밋은 자기 배포가 따로 돌며 올린다)
+      - name: Check this is the latest main
+        id: latest
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          latest=$(git rev-parse FETCH_HEAD)
+          if [ "$latest" = "$GITHUB_SHA" ]; then
+            echo "is_latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_latest=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main 최신 커밋(${latest:0:7})이 이 커밋(${GITHUB_SHA:0:7})보다 새로워 배포를 건너뜁니다."
+          fi
+
       - name: Deploy to Azure App Service
+        if: steps.latest.outputs.is_latest == 'true'
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ vars.AZURE_WEBAPP_NAME }}
