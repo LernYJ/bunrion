@@ -216,12 +216,20 @@ export function AdminReportsMapView({
         const map = L.map(mapContainerRef.current, {
           center: [DAEJEON_CENTER.lat, DAEJEON_CENTER.lng],
           zoom: 12,
-          scrollWheelZoom: true,
+          scrollWheelZoom: false,
           touchZoom: true,
           doubleClickZoom: true,
           bounceAtZoomLimits: false,
           zoomAnimation: false,
           attributionControl: true,
+        });
+
+        // 페이지 스크롤 중 지도가 의도치 않게 축소되지 않도록, 지도를 클릭한 뒤에만 휠 확대·축소를 켠다.
+        map.on('click', () => {
+          map.scrollWheelZoom.enable();
+        });
+        map.on('mouseout', () => {
+          map.scrollWheelZoom.disable();
         });
 
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
