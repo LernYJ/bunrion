@@ -1,5 +1,6 @@
 // 화면 1 · 홈·검색 (/)
 // 배치: 검색창 → 추천 검색어 칩 → 폐기물 분류 칸(품목 수) → 품목 수 → '자주 틀려요' 품목 → 나머지 품목
+// 첫 화면(검색도 분류 선택도 안 했을 때)에서는 나머지 품목이 너무 길어지지 않게 무작위로 10개만 보여 준다.
 // 폐기물 분류 칸(또는 헤더 '품목 검색' 메뉴)에서 분류를 고르면 /?type=분류 로 바뀌고 그 분류의 품목만 보여 준다.
 // 이때 품목 목록이 바로 보이게 목록 위치로 스크롤한다.
 
@@ -32,6 +33,15 @@ import { WASTE_TYPES, parseWasteType, wasteTypeOf, type WasteType } from './wast
 /** 추천 검색어. 눌렀을 때 결과가 나오도록 server/data/items.json 에 있는 품목 이름으로만 고른다. */
 const RECOMMENDED_KEYWORDS = ['아이스팩', '투명 페트병', '종이컵', '영수증', '건전지', '형광등'];
 
+/** 첫 화면에서 '다른 품목'에 보여 줄 개수 */
+const HOME_OTHERS_COUNT = 10;
+
+/**
+ * 품목 id마다 뽑아 둔 무작위 순번. 화면 밖에 두어, 품목을 보고 뒤로 돌아왔을 때 같은 10개가 그대로 있게 한다.
+ * 메뉴로 홈에 새로 들어오거나 새로고침하면 다시 뽑는다.
+ */
+let savedRandomOrder = new Map<number, number>();
+
 export function HomePage() {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<Item[]>([]);
@@ -43,6 +53,10 @@ export function HomePage() {
   const wasteType = parseWasteType(searchParams.get('type'));
   const { key: locationKey } = useLocation();
   const navigationType = useNavigationType();
+  const [randomOrder] = useState(() => {
+    if (navigationType !== 'POP') savedRandomOrder = new Map();
+    return savedRandomOrder;
+  });
   const listRef = useRef<HTMLDivElement>(null);
   // 마지막으로 스크롤을 끝낸 이동. 검색 결과가 바뀔 때마다 다시 스크롤하지 않게 한다.
   const scrolledKey = useRef<string | null>(null);
@@ -97,6 +111,8 @@ export function HomePage() {
   // '자주 틀려요' 품목을 위에, 나머지 품목을 그 아래에 둔다.
   const mistakes = shown.filter((item) => item.isCommonMistake);
   const others = shown.filter((item) => !item.isCommonMistake);
+  const isFirstView = !q && !wasteType;
+  const visibleOthers = isFirstView ? pickRandom(others, HOME_OTHERS_COUNT, randomOrder) : others;
   const countLabel = q ? `'${q}' 검색 결과` : wasteType ?? '전체 품목';
 
   return (
@@ -187,13 +203,31 @@ export function HomePage() {
                   highlight
                 />
               )}
-              {others.length > 0 && <ItemSection title="다른 품목" items={others} />}
+              {others.length > 0 && (
+                <ItemSection
+                  title="다른 품목"
+                  description={
+                    visibleOthers.length < others.length
+                      ? `${others.length}개 중 ${visibleOthers.length}개를 무작위로 보여 드려요. 나머지는 검색하거나 폐기물 분류를 골라 찾아보세요.`
+                      : undefined
+                  }
+                  items={visibleOthers}
+                />
+              )}
             </Stack>
           </Box>
         )}
       </Box>
     </Stack>
   );
+}
+
+/** 품목을 무작위로 count개 고른다. 한 번 뽑은 순번은 order에 남겨, 화면을 다시 그려도 목록이 바뀌지 않는다. */
+function pickRandom(items: Item[], count: number, order: Map<number, number>): Item[] {
+  for (const { id } of items) {
+    if (!order.has(id)) order.set(id, Math.random());
+  }
+  return [...items].sort((a, b) => order.get(a.id)! - order.get(b.id)!).slice(0, count);
 }
 
 /** 분류 7개마다 품목이 몇 개인지 센다. 품목이 없는 분류는 0 */
