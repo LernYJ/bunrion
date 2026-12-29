@@ -50,6 +50,14 @@ const CLUSTER_DISABLE_ZOOM = 16;
 const CLUSTER_RADIUS_PX = 52;
 const STATUS_PRIORITY: ReportStatus[] = ['접수', '처리중', '완료'];
 
+/** 현재 축척(줌)에 맞춘 밀집도 원의 화면 픽셀 반지름 (핀 크기보다 살짝 크게 유지) */
+function getDensityRadiusPx(zoom: number): number {
+  if (zoom <= 12) return 22;
+  if (zoom <= 14) return 26;
+  if (zoom === 15) return 28;
+  return 24;
+}
+
 type MappedReport = Report & { lat: number; lng: number };
 
 type ReportCluster = {
@@ -208,7 +216,10 @@ export function AdminReportsMapView({
         const map = L.map(mapContainerRef.current, {
           center: [DAEJEON_CENTER.lat, DAEJEON_CENTER.lng],
           zoom: 12,
-          scrollWheelZoom: false,
+          scrollWheelZoom: true,
+          touchZoom: true,
+          doubleClickZoom: true,
+          bounceAtZoomLimits: false,
           zoomAnimation: false,
           attributionControl: true,
         });
@@ -289,20 +300,20 @@ export function AdminReportsMapView({
 
     const currentZoom = map.getZoom();
     const activeId = selectedReport?.id ?? null;
+    const densityRadius = getDensityRadiusPx(currentZoom);
 
-    if (showDensity) {
-      for (const report of mappedReports) {
-        const color = STATUS_PIN_COLOR[report.status];
-        L.circle([report.lat, report.lng], {
-          radius: 280,
-          color,
-          fillColor: color,
-          fillOpacity: 0.16,
-          stroke: false,
-          interactive: false,
-        }).addTo(layerGroup);
-      }
-    }
+    const addDensityHalo = (lat: number, lng: number, color: string) => {
+      if (!showDensity) return;
+      L.circleMarker([lat, lng], {
+        radius: densityRadius,
+        color,
+        weight: 1,
+        opacity: 0.3,
+        fillColor: color,
+        fillOpacity: 0.22,
+        interactive: false,
+      }).addTo(layerGroup);
+    };
 
     const addSinglePin = (report: MappedReport, displayLat: number, displayLng: number) => {
       const color = STATUS_PIN_COLOR[report.status];
@@ -349,10 +360,16 @@ export function AdminReportsMapView({
         group.forEach((report, idx) => {
           const angle = group.length > 1 ? (idx * 2 * Math.PI) / group.length : 0;
           const offset = group.length > 1 ? 0.00018 : 0;
-          addSinglePin(report, report.lat + offset * Math.sin(angle), report.lng + offset * Math.cos(angle));
+          const displayLat = report.lat + offset * Math.sin(angle);
+          const displayLng = report.lng + offset * Math.cos(angle);
+          addDensityHalo(displayLat, displayLng, STATUS_PIN_COLOR[report.status]);
+          addSinglePin(report, displayLat, displayLng);
         });
       }
     } else {
+      for (const report of mappedReports) {
+        addDensityHalo(report.lat, report.lng, STATUS_PIN_COLOR[report.status]);
+      }
       const clusters = clusterByPixelDistance(map, mappedReports, CLUSTER_RADIUS_PX);
       for (const cluster of clusters) {
         if (cluster.items.length === 1) {
@@ -513,6 +530,7 @@ export function AdminReportsMapView({
               height: { xs: 300, sm: 380 },
               zIndex: 0,
               bgcolor: '#F1F5F9',
+              touchAction: 'none',
             }}
           />
           {mapLoading && (

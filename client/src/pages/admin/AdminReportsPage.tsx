@@ -411,10 +411,39 @@ export function AdminReportsPage() {
         sx={{
           alignSelf: 'flex-start',
           bgcolor: 'background.paper',
-          '& .MuiToggleButton-root': { px: 2, minHeight: 40, fontWeight: 600, textTransform: 'none' },
+          '& .MuiToggleButton-root': {
+            px: 2,
+            minHeight: 40,
+            fontWeight: 600,
+            textTransform: 'none',
+            color: 'text.primary',
+            border: '1.5px solid #94A3B8',
+            '&:hover': {
+              bgcolor: '#F1F5F9',
+              borderColor: '#64748B',
+            },
+            '&.Mui-selected': {
+              bgcolor: '#ECFDF5',
+              color: 'primary.dark',
+              borderColor: 'primary.main',
+              fontWeight: 700,
+              zIndex: 1,
+              '&:hover': { bgcolor: '#D1FAE5' },
+            },
+          },
+          '& .MuiToggleButtonGroup-grouped:not(:first-of-type)': {
+            ml: '-1.5px',
+            borderLeft: '1.5px solid #94A3B8',
+            '&.Mui-selected': {
+              borderLeftColor: 'primary.main',
+            },
+          },
           '& .MuiToggleButton-root[value="invalid"].Mui-selected': {
             bgcolor: INVALID_REPORT_STYLE.bg,
             color: INVALID_REPORT_STYLE.color,
+            borderColor: INVALID_REPORT_STYLE.border,
+            borderLeftColor: INVALID_REPORT_STYLE.border,
+            '&:hover': { bgcolor: '#FFEDD5' },
           },
         }}
       >
@@ -716,7 +745,7 @@ export function AdminReportsPage() {
                 }}
                 aria-label="보기 모드 전환"
                 sx={{
-                  bgcolor: '#F8FAFC',
+                  bgcolor: 'background.paper',
                   '& .MuiToggleButton-root': {
                     px: 1.25,
                     py: 0.75,
@@ -724,6 +753,27 @@ export function AdminReportsPage() {
                     fontSize: '0.82rem',
                     fontWeight: 600,
                     textTransform: 'none',
+                    color: 'text.primary',
+                    border: '1.5px solid #94A3B8',
+                    '&:hover': {
+                      bgcolor: '#F1F5F9',
+                      borderColor: '#64748B',
+                    },
+                    '&.Mui-selected': {
+                      bgcolor: '#ECFDF5',
+                      color: 'primary.dark',
+                      borderColor: 'primary.main',
+                      fontWeight: 700,
+                      zIndex: 1,
+                      '&:hover': { bgcolor: '#D1FAE5' },
+                    },
+                  },
+                  '& .MuiToggleButtonGroup-grouped:not(:first-of-type)': {
+                    ml: '-1.5px',
+                    borderLeft: '1.5px solid #94A3B8',
+                    '&.Mui-selected': {
+                      borderLeftColor: 'primary.main',
+                    },
                   },
                 }}
               >
