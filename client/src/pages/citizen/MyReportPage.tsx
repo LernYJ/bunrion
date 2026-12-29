@@ -1,5 +1,5 @@
 // 화면 4 · 내 제보 (/my-report)
-// 배치: 내가 제보한 목록 → 제보 번호 입력 + 조회 → 결과 카드(종류, 내용, 주소, 상태 칩, 등록 시각) (docs/design-guide.md 5장)
+// 배치: 내가 제보한 목록 → 제보 번호 입력 + 조회 → 결과 카드(종류, 내용, 주소, 상태 칩, 등록 시각, 위치 지도) (docs/design-guide.md 5장)
 
 import {
   Alert,
@@ -28,6 +28,7 @@ import { errorMessage, parseId } from './apiHelpers';
 import { ReportChip } from './citizenUi';
 import { MyReportList } from './MyReportList';
 import { readSavedReports } from './reportArchive';
+import { ReportLocationMap } from './ReportLocationMap';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
@@ -263,6 +264,8 @@ function ReportStatusCard({ report, onUpdated }: ReportStatusCardProps) {
             <InfoRow label="주소" value={report.address} />
             <InfoRow label="등록 시각" value={formatDate(report.createdAt)} />
           </Stack>
+
+          <ReportLocationMap report={report} isMine={Boolean(viewToken)} />
 
           {cancelError && <Alert severity="error">{cancelError}</Alert>}
 
